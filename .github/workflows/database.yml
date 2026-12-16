@@ -1,6 +1,7 @@
 name: Database
 
-# Applies the SQL files in supabase/migrations to the RGN_IELTS Supabase project.
+# Applies supabase/migrations, deploys supabase/functions and keeps the auth settings
+# (no public sign-up) in place, for the RGN_IELTS Supabase project.
 on:
   push:
     branches: [main]
@@ -8,7 +9,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  migrate:
+  deploy:
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -29,3 +30,13 @@ jobs:
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
       - name: Apply migrations
         run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --include-all --yes
+      - name: Deploy edge functions
+        run: supabase functions deploy teacher --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api
+      - name: Turn off public sign-up (only the teacher creates accounts)
+        run: |
+          code=$(curl -sS -o /tmp/out.txt -w '%{http_code}' -X PATCH \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            --data '{"disable_signup": true, "external_email_enabled": true, "mailer_autoconfirm": false}')
+          echo "HTTP $code"; head -c 300 /tmp/out.txt; echo
+          [ "$code" -lt 300 ]
