@@ -271,6 +271,7 @@
     btn.dataset.act = "check"; btn.dataset.warned = ""; btn.textContent = ex.kind === "open" ? "Show model answers" : "Check answers";
     $(".score", el).hidden = true; $(".msg", el).textContent = "";
     delete S.res[ex.id]; save();
+    if (ex.id === "5") { RX = null; if ($("#rxTimer")) { RX = { end: Date.now() + 20 * 60000, paused: false, left: 20 * 60 }; paintRx(); } }
   }
 
   function mountExercise(el, ex) {
@@ -375,7 +376,7 @@
       <div class="cards">${Sp.cards.map((c, i) => `<div class="spk"><span class="qn">Q${i + 1}</span><div class="qq">${c.q}</div>
         <div class="u">${c.use.map((u) => `<span>${u}</span>`).join("")}</div>
         <div class="timer"><button class="btn ghost" data-timer="${i}">Start 2:00</button><span class="t" id="t${i}"></span></div>
-        ${i + 1 === Sp.model_q ? `<div class="actions"><button class="btn ghost" data-model>Show model answer</button></div><div class="model" hidden><h4>Model answer · Q${Sp.model_q}</h4><p>${Sp.model}</p></div>` : ""}
+        ${(() => { const m = c.model || (i + 1 === Sp.model_q ? Sp.model : ""); return m ? `<div class="actions"><button class="btn ghost" data-model>Show band 9 answer</button></div><div class="model" hidden><h4>Band 9 sample answer · Q${i + 1}</h4><p>${m}</p><p class="key"><b class="v">bold</b> = unit word · <u class="c">underlined</u> = useful chunk</p></div>` : ""; })()}
       </div>`).join("")}</div>
       <div class="tip"><b>Partner check:</b> while your partner speaks, count the unit words and chunks you hear. Aim for at least two per answer.</div>`;
   }
@@ -449,7 +450,15 @@
   }
 
   /* ---------- exam-style reading screen ---------- */
-  let rxTimer = null;
+  let rxTimer = null, RX = null;
+  const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+  const rxLeft = () => (!RX ? 0 : RX.paused ? RX.left : Math.max(0, Math.ceil((RX.end - Date.now()) / 1000)));
+  function paintRx() {
+    const tEl = $("#rxTimer"); if (!tEl || !RX) return;
+    const n = rxLeft();
+    tEl.textContent = n <= 0 ? "Time is up" : mmss(n) + (RX.paused ? " ⏸" : "");
+    tEl.classList.toggle("low", n <= 120);
+  }
   function mountReading(R) {
     document.body.classList.add("rx-on");
     const ex = $("#ex-5"), left = $("#rxLeft"), right = $("#rxRight"), main = $("#rxMain");
@@ -489,14 +498,14 @@
       const up = () => { split.removeEventListener("pointermove", move); split.removeEventListener("pointerup", up); };
       split.addEventListener("pointermove", move); split.addEventListener("pointerup", up);
     });
-    // timer: 20 minutes, tap to pause
-    let left20 = 20 * 60, running = true;
-    const tEl = $("#rxTimer");
-    const show = () => { tEl.textContent = (left20 <= 0 ? "Time is up" : `${Math.floor(left20 / 60)}:${String(left20 % 60).padStart(2, "0")}`) + (running || left20 <= 0 ? "" : " ⏸"); tEl.classList.toggle("low", left20 <= 120); };
-    clearInterval(rxTimer);
-    rxTimer = setInterval(() => { if (running && left20 > 0) { left20--; show(); } }, 1000);
-    tEl.addEventListener("click", () => { running = !running; show(); });
-    show();
+    // timer: 20 minutes, tap to pause. It runs on the clock, so it stays right after sleep or a section change.
+    if (!RX) RX = { end: Date.now() + 20 * 60000, paused: false, left: 20 * 60 };
+    $("#rxTimer").addEventListener("click", () => {
+      if (rxLeft() <= 0) return;
+      if (RX.paused) { RX.end = Date.now() + RX.left * 1000; RX.paused = false; } else { RX.left = rxLeft(); RX.paused = true; }
+      paintRx();
+    });
+    clearInterval(rxTimer); rxTimer = setInterval(paintRx, 250); paintRx();
     // highlighter
     setupHighlighter(left);
     if (S.res["5"]) showEvidence(S.res["5"]);
@@ -651,7 +660,7 @@
     app.innerHTML = topBar("", `Unit ${U.no} · ${U.topic}`, "IELTS Academic · Lexical Resource") + `<main class="wrap">
       <section class="hero"><div class="kick">Unit ${PAD}</div><h1>${U.topic}<span>.</span></h1>
         <p>Band 6.0 → 7.0+ · work through the sections in order, or jump to your homework.</p>
-        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span>${WHO && WHO.role === "teacher" ? `<a class="chip" href="lesson.html?u=${U.no}&v=13" target="_blank" rel="noopener">Smartboard lesson ↗</a>` : ""}</div></section>
+        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span>${WHO && WHO.role === "teacher" ? `<a class="chip" href="lesson.html?u=${U.no}&v=14" target="_blank" rel="noopener">Smartboard lesson ↗</a>` : ""}</div></section>
       ${hwBanner}
       <div class="part">Part 1 · Classwork</div><div class="slist">${U.sections.filter((s) => s.part === 1).map(card).join("")}</div>
       <div class="part">Part 2 · Homework</div><div class="slist">${U.sections.filter((s) => s.part === 2).map(card).join("")}</div>
@@ -705,7 +714,7 @@
         $(".rtabs").scrollIntoView({ block: "start" });
       }
       const m = e.target.closest("[data-model]");
-      if (m) { const box = m.closest(".spk").querySelector(".model"); box.hidden = !box.hidden; m.textContent = box.hidden ? "Show model answer" : "Hide model answer"; }
+      if (m) { const box = m.closest(".spk").querySelector(".model"); box.hidden = !box.hidden; m.textContent = box.hidden ? "Show band 9 answer" : "Hide band 9 answer"; }
       const t = e.target.closest("[data-timer]"); if (t) timer(t);
       const ev = e.target.closest("[data-ev]");
       if (ev) { const m = $(`#rxLeft mark.ev[data-q="${ev.dataset.ev}"]`); if (m) { m.scrollIntoView({ block: "center", behavior: "smooth" }); m.classList.remove("flash"); void m.offsetWidth; m.classList.add("flash"); } }
@@ -739,15 +748,28 @@
     } catch (e) { msg.className = "msg err"; msg.textContent = "Could not load. Check your internet connection."; }
   }
 
-  let tick = null;
-  function timer(btn) {
-    const i = btn.dataset.timer, out = $("#t" + i);
-    if (tick) { clearInterval(tick.id); $("#t" + tick.i).textContent = ""; $$("[data-timer]").forEach((b) => (b.textContent = "Start 2:00")); if (tick.i === i) { tick = null; return; } }
-    let left = 120; btn.textContent = "Stop";
-    const show = () => (out.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`);
-    show();
-    tick = { i, id: setInterval(() => { left--; show(); if (left <= 0) { clearInterval(tick.id); out.textContent = "Time!"; btn.textContent = "Start 2:00"; tick = null; } }, 1000) };
+  /* speaking timers: one at a time, counted from the clock (works after the screen sleeps or the section is reopened) */
+  let tick = null, actx = null;
+  function paintSpk() {
+    if (!tick) return;
+    const n = Math.max(0, Math.ceil((tick.end - Date.now()) / 1000)), out = $("#t" + tick.i), btn = $(`[data-timer="${tick.i}"]`);
+    if (n <= 0) { clearInterval(tick.id); tick = null; if (out) out.textContent = "Time!"; if (btn) btn.textContent = "Start 2:00"; beep(); return; }
+    if (out) out.textContent = mmss(n);
+    if (btn) btn.textContent = "Stop";
   }
+  function timer(btn) {
+    const i = btn.dataset.timer, same = tick && tick.i === i;
+    if (tick) { clearInterval(tick.id); const o = $("#t" + tick.i); if (o) o.textContent = ""; tick = null; }
+    $$("[data-timer]").forEach((b) => (b.textContent = "Start 2:00"));
+    if (same) return;
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
+    tick = { i, end: Date.now() + 120000 };
+    tick.id = setInterval(paintSpk, 250); paintSpk();
+  }
+  function beep() {
+    try { [0, 0.3, 0.6].forEach((d) => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(0.2, actx.currentTime + d); o.start(actx.currentTime + d); o.stop(actx.currentTime + d + 0.18); }); } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { paintSpk(); paintRx(); } });
 
   async function init() {
     if (!window.RGN) { app.innerHTML = `<div class="wrap loading">Could not load the site. Check your internet connection and refresh.</div>`; return new Promise(() => {}); }
@@ -776,9 +798,7 @@
   fetch(`data/units/unit${PAD}.json`).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((d) => {
     U = d;
     const c = U.colors || {};
-    if (c.acc) { document.documentElement.style.setProperty("--acc", c.acc); document.documentElement.style.setProperty("--acc-soft", c.acc + "18"); }
-    if (c.sec) document.documentElement.style.setProperty("--sec", c.sec);
-    if (c.ter) document.documentElement.style.setProperty("--ter", c.ter);
+    if (window.RGNTheme) window.RGNTheme.unitColors(c, "18");
     window.addEventListener("hashchange", route);
     init().then(route);
   }).catch(() => {

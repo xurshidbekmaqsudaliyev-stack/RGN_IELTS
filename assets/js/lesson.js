@@ -141,8 +141,9 @@
       add(S4.title, "Q" + (i + 1), `<div class="sl spk" style="justify-content:center"><div class="kick">Speaking Part 3 · Question ${i + 1} of ${Sp.cards.length}</div>
         <div class="q">${c.q}</div><div class="use" style="font-size:18px;margin-bottom:10px">TRY TO USE</div><div class="chips">${c.use.map((u) => `<span>${u}</span>`).join("")}</div>
         <div><button class="tbtn" data-start="120">Start 2:00 timer</button></div></div>`);
-      if (i + 1 === Sp.model_q) add(S4.title, "Model answer · Q" + (i + 1), `<div class="sl"><div class="kick">Model answer · Q${i + 1}</div><div class="h1" style="font-size:34px">${c.q}</div>
-        <div class="model" style="margin-top:12px"><span class="rv blk" data-txt style="font-family:var(--serif);font-size:25px;line-height:1.7">${Sp.model}</span></div></div>`);
+      const m = c.model || (i + 1 === Sp.model_q ? Sp.model : "");
+      if (m) add(S4.title, "Band 9 · Q" + (i + 1), `<div class="sl"><div class="kick">Band 9 sample answer · Q${i + 1}</div><div class="h1" style="font-size:34px">${c.q}</div>
+        <div class="model" style="margin-top:12px"><span class="rv blk" data-txt style="font-family:var(--serif);font-size:25px;line-height:1.7">${m}</span></div></div>`);
     });
 
     // 5 · reading (split screen)
@@ -327,15 +328,21 @@
   function clearSlide() { delete rendered[cur]; show(cur); }
 
   /* ---------- timer ---------- */
-  let tLeft = 0, tId = null;
+  /* counted from the clock, so it stays right when the tab is in the background or the laptop is busy */
+  let tLeft = 0, tId = null, tEnd = 0;
   function startTimer(sec) {
-    clearInterval(tId); tLeft = sec; const c = $("#clock"); c.classList.add("run"); c.classList.remove("end");
-    const draw = () => (c.textContent = `${Math.floor(tLeft / 60)}:${String(tLeft % 60).padStart(2, "0")}`);
-    draw();
-    tId = setInterval(() => { tLeft--; draw(); if (tLeft <= 0) { clearInterval(tId); c.textContent = "Time!"; c.classList.remove("run"); c.classList.add("end"); beep(); } }, 1000);
+    clearInterval(tId); tEnd = Date.now() + sec * 1000; tLeft = sec; const c = $("#clock"); c.classList.add("run"); c.classList.remove("end");
+    try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {}
+    const draw = () => {
+      tLeft = Math.max(0, Math.ceil((tEnd - Date.now()) / 1000));
+      if (tLeft <= 0) { clearInterval(tId); c.textContent = "Time!"; c.classList.remove("run"); c.classList.add("end"); beep(); return; }
+      c.textContent = `${Math.floor(tLeft / 60)}:${String(tLeft % 60).padStart(2, "0")}`;
+    };
+    draw(); tId = setInterval(draw, 250);
   }
-  function stopTimer() { clearInterval(tId); const c = $("#clock"); c.textContent = "⏱ Timer"; c.classList.remove("run", "end"); }
-  function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .35, .7].forEach((t) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.25, a.currentTime + t); o.start(a.currentTime + t); o.stop(a.currentTime + t + .22); }); } catch (e) {} }
+  function stopTimer() { clearInterval(tId); tLeft = 0; const c = $("#clock"); c.textContent = "⏱ Timer"; c.classList.remove("run", "end"); }
+  let AC = null;
+  function beep() { try { const a = AC || new (window.AudioContext || window.webkitAudioContext)(); [0, .35, .7].forEach((t) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.25, a.currentTime + t); o.start(a.currentTime + t); o.stop(a.currentTime + t + .22); }); } catch (e) {} }
 
   function speak(t) { try { const u = new SpeechSynthesisUtterance(t); u.lang = "en-GB"; u.rate = .85; const v = speechSynthesis.getVoices().find((v) => /en-GB/i.test(v.lang)); if (v) u.voice = v; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
   function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(el._t); el._t = setTimeout(() => (el.hidden = true), 3500); }
@@ -345,7 +352,9 @@
     const m = $("#menu");
     if (!m.hidden) { m.hidden = true; return; }
     const firsts = []; slides.forEach((s, i) => { if (!firsts.length || firsts[firsts.length - 1].section !== s.section) firsts.push({ section: s.section, i, n: 0 }); firsts[firsts.length - 1].n++; });
-    m.innerHTML = `<h3>Jump to a section</h3><div class="mgrid">${firsts.map((f) => `<button data-go="${f.i}" class="${cur >= f.i && cur < f.i + f.n ? "cur" : ""}">${f.section}<small>${f.n} slides</small></button>`).join("")}</div>`;
+    const th = window.RGNTheme ? window.RGNTheme.get() : "auto";
+    m.innerHTML = `<div class="thm">Appearance ${["light", "dark", "auto"].map((v) => `<button data-thm="${v}" class="${th === v ? "on" : ""}">${v === "light" ? "☀ Light" : v === "dark" ? "☾ Dark" : "Auto"}</button>`).join("")}<span style="font-size:14px;font-weight:500">or press D</span></div>
+      <h3>Jump to a section</h3><div class="mgrid">${firsts.map((f) => `<button data-go="${f.i}" class="${cur >= f.i && cur < f.i + f.n ? "cur" : ""}">${f.section}<small>${f.n} slides</small></button>`).join("")}</div>`;
     m.hidden = false;
   }
 
@@ -360,12 +369,14 @@
     else if (k === "a" || k === "A") revealAll();
     else if (k === "f" || k === "F") fullscreen();
     else if (k === "m" || k === "M") menu();
+    else if ((k === "d" || k === "D") && window.RGNTheme) window.RGNTheme.set(window.RGNTheme.isDark() ? "light" : "dark");
     else if (k === "b" || k === "B" || k === ".") $("#black").hidden = !$("#black").hidden;
     else if (k === "Escape") { $("#menu").hidden = true; $("#tpop").hidden = true; }
   });
   document.addEventListener("click", (e) => {
     const t = e.target;
     if (!$("#black").hidden) { $("#black").hidden = true; return; }
+    const thb = t.closest("[data-thm]"); if (thb && window.RGNTheme) { window.RGNTheme.set(thb.dataset.thm); $$("[data-thm]").forEach((x) => x.classList.toggle("on", x === thb)); return; }
     const tb = t.closest(".tgb button");
     if (tb) { $$("button", tb.parentElement).forEach((b) => b.classList.toggle("sel", b === tb)); tb.parentElement.classList.remove("ok", "bad"); return; }
     const po = t.closest(".tgp .o");
@@ -404,9 +415,7 @@
   fetch(`data/units/unit${PAD}.json`).then((r) => r.json()).then((d) => {
     U = d;
     const c = U.colors || {};
-    if (c.acc) { document.documentElement.style.setProperty("--acc", c.acc); document.documentElement.style.setProperty("--acc-soft", c.acc + "1A"); }
-    if (c.sec) document.documentElement.style.setProperty("--sec", c.sec);
-    if (c.ter) document.documentElement.style.setProperty("--ter", c.ter);
+    if (window.RGNTheme) window.RGNTheme.unitColors(c, "1A");
     document.title = `Unit ${U.no} · ${U.topic} · Smartboard lesson`;
     $("#uname").innerHTML = `Unit ${U.no} <span>·</span> ${U.topic}`;
     build();

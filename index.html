@@ -2,20 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#FFFFFF">
+<script src="assets/js/theme.js?v=14"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=13">
+<link rel="stylesheet" href="assets/css/app.css?v=14">
 <style>
   .ugrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:8px 0 30px}
-  .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:#fff;box-shadow:var(--shadow)}
+  .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:var(--card);box-shadow:var(--shadow)}
   .ucard .num{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:800}
   .ucard .t{font-weight:700}
   .ucard .s{font-size:12.5px;color:var(--muted)}
   .ucard.off{opacity:.55;box-shadow:none;pointer-events:none}
-  .panel{border:1px solid var(--line);border-radius:18px;padding:18px;margin:16px 0;background:#fff;box-shadow:var(--shadow)}
+  .panel{border:1px solid var(--line);border-radius:18px;padding:18px;margin:16px 0;background:var(--card);box-shadow:var(--shadow)}
   .panel h2{margin:0 0 4px;font-size:20px;display:flex;align-items:center;gap:10px}
   .panel h2 .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--acc-soft);font-size:18px}
   .panel .sub{margin:0 0 12px;color:var(--muted);font-size:14px}
@@ -36,11 +38,11 @@
 <body>
 <header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
 <main class="wrap" id="home"><div class="loading">Loading…</div></main>
-<script src="assets/js/config.js?v=13"></script>
+<script src="assets/js/config.js?v=14"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=13"></script>
-<script src="assets/js/hw.js?v=13"></script>
-<script src="assets/js/menu.js?v=13"></script>
+<script src="assets/js/auth.js?v=14"></script>
+<script src="assets/js/hw.js?v=14"></script>
+<script src="assets/js/menu.js?v=14"></script>
 <script>
 (async function () {
   const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -59,7 +61,7 @@
       <div class="part">Units</div>
       <div class="ugrid">${IDX.units.map((u) => { const on = IDX.live.includes(u.no); return `<div class="ucard${on ? "" : " off"}">
         <span class="num" style="background:${u.acc}">${String(u.no).padStart(2, "0")}</span><div><div class="t">${u.topic}</div>
-        ${on ? `<div class="ulinks"><a href="unit.html?u=${u.no}">Student page</a><a href="lesson.html?u=${u.no}&v=13">Smartboard lesson</a></div>` : `<div class="s">Coming soon</div>`}</div></div>`; }).join("")}</div>${foot}`;
+        ${on ? `<div class="ulinks"><a href="unit.html?u=${u.no}">Student page</a><a href="lesson.html?u=${u.no}&v=14">Smartboard lesson</a></div>` : `<div class="s">Coming soon</div>`}</div></div>`; }).join("")}</div>${foot}`;
     return;
   }
 

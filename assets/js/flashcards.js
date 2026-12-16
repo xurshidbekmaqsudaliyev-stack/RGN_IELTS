@@ -75,7 +75,7 @@
     who = await RGN.requireLogin();
     try { U = await fetch(`data/units/unit${PAD}.json`).then((r) => { if (!r.ok) throw 0; return r.json(); }); }
     catch (e) { box.innerHTML = `<div class="loading">Unit ${UNO} is not available yet. <a href="./">Back</a></div>`; return; }
-    if (U.colors && U.colors.acc) { document.documentElement.style.setProperty("--acc", U.colors.acc); document.documentElement.style.setProperty("--acc-soft", U.colors.acc + "18"); }
+    if (U.colors && U.colors.acc && window.RGNTheme) window.RGNTheme.unitColors({ acc: U.colors.acc });
     document.title = `Flashcards · Unit ${U.no} · ${U.topic}`;
     $("#ttl").innerHTML = `Flashcards<small>Unit ${U.no} · ${esc(U.topic)}</small>`;
     build();

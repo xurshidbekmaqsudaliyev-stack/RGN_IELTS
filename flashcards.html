@@ -2,36 +2,38 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#FFFFFF">
+<script src="assets/js/theme.js?v=14"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flashcards · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=13">
+<link rel="stylesheet" href="assets/css/app.css?v=14">
 <style>
   .fc-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
-  .seg{display:inline-flex;border:1px solid #C9CED6;border-radius:999px;overflow:hidden}
-  .seg button{border:0;background:#fff;padding:8px 14px;font-weight:700;font-size:14px}
-  .seg button.on{background:var(--ink);color:#fff}
+  .seg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden}
+  .seg button{border:0;background:var(--card);padding:8px 14px;font-weight:700;font-size:14px}
+  .seg button.on{background:var(--ink);color:var(--on-ink)}
   .fc-prog{margin-left:auto;font-size:13.5px;color:var(--muted);font-weight:700}
   .deck{perspective:1200px;margin:10px 0}
   .card3{position:relative;height:330px;transition:transform .45s;transform-style:preserve-3d;cursor:pointer}
   .card3.flip{transform:rotateY(180deg)}
-  .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--line);border-radius:22px;box-shadow:0 8px 28px rgba(27,35,51,.08);background:#fff;padding:24px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
-  .face.back{transform:rotateY(180deg);background:#FCFCFD}
+  .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--line);border-radius:22px;box-shadow:0 8px 28px rgba(27,35,51,.08);background:var(--card);padding:24px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+  .face.back{transform:rotateY(180deg);background:var(--panel)}
   .face .g{font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--sec);text-transform:uppercase}
   .face .w{font-size:clamp(30px,8vw,46px);font-weight:800;letter-spacing:-.02em;margin:8px 0 4px;line-height:1.1}
   .face .ipa{color:var(--muted);font-size:17px}
   .face .d{font-size:18px;line-height:1.45;max-width:560px}
-  .face .e{font-family:var(--serif);font-style:italic;color:#3C4352;margin-top:12px;font-size:16.5px;max-width:560px}
+  .face .e{font-family:var(--serif);font-style:italic;color:var(--ink2);margin-top:12px;font-size:16.5px;max-width:560px}
   .face .e b{color:var(--acc);font-style:normal}
-  .face .c{margin-top:12px;font-size:14px;font-weight:700;color:var(--sec);background:#EAF3F3;border-radius:8px;padding:4px 10px}
-  .face .tapi{position:absolute;bottom:14px;font-size:12.5px;color:#9AA0A9}
+  .face .c{margin-top:12px;font-size:14px;font-weight:700;color:var(--sec);background:var(--sec-soft);border-radius:8px;padding:4px 10px}
+  .face .tapi{position:absolute;bottom:14px;font-size:12.5px;color:var(--muted)}
   .face .say{position:absolute;top:14px;right:14px;margin:0}
   .fc-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
   .fc-btns button{padding:14px;border-radius:14px;font-weight:800;font-size:16px;border:1.5px solid}
-  .fc-btns .no{background:#fff;border-color:#E6B4B0;color:var(--bad)}
-  .fc-btns .yes{background:var(--ok-soft);border-color:#A8D8BC;color:var(--ok)}
+  .fc-btns .no{background:var(--card);border-color:var(--bad-line);color:var(--bad)}
+  .fc-btns .yes{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
   .done-box{text-align:center;padding:40px 10px}
   .done-box h2{font-size:28px;margin:0 0 6px}
 </style>
@@ -39,10 +41,10 @@
 <body>
 <header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button><a class="back" href="./" aria-label="Back">←</a><div class="ttl" id="ttl">Flashcards<small>RGN_IELTS</small></div></div></header>
 <main class="wrap" id="fc"><div class="loading">Loading…</div></main>
-<script src="assets/js/config.js?v=13"></script>
+<script src="assets/js/config.js?v=14"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=13"></script>
-<script src="assets/js/menu.js?v=13"></script>
-<script src="assets/js/flashcards.js?v=13"></script>
+<script src="assets/js/auth.js?v=14"></script>
+<script src="assets/js/menu.js?v=14"></script>
+<script src="assets/js/flashcards.js?v=14"></script>
 </body>
 </html>

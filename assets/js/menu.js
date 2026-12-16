@@ -10,9 +10,18 @@
       <div class="mhead"><a href="./" class="mbrand">RGN_IELTS<small>IELTS Lexical Resource</small></a>
         <button class="mclose" aria-label="Close menu">✕</button></div>
       <a class="mhome" href="./">⌂ Home</a><div class="macct"></div>
-      <div class="mpart">Units</div><div class="mlist">Loading…</div></nav>`;
+      <div class="mpart">Units</div><div class="mlist">Loading…</div>
+      <div class="mtheme"><div class="lab">Appearance</div><div class="tseg">
+        <button data-theme-set="light">☀ Light</button><button data-theme-set="dark">☾ Dark</button><button data-theme-set="auto">Auto</button></div></div></nav>`;
   document.body.appendChild(drawer);
   const shade = drawer.querySelector(".mshade"), nav = drawer.querySelector(".mdrawer"), list = drawer.querySelector(".mlist");
+
+  function paintTheme() {
+    const v = window.RGNTheme ? window.RGNTheme.get() : "auto";
+    drawer.querySelectorAll("[data-theme-set]").forEach((b) => b.classList.toggle("on", b.dataset.themeSet === v));
+  }
+  paintTheme();
+  document.addEventListener("rgn-theme", paintTheme);
 
   function current() {
     if (!/unit\.html/.test(location.pathname)) return 0;
@@ -27,7 +36,7 @@
     list.innerHTML = data.units.map((u) => {
       const live = data.live.includes(u.no), on = u.no === cur;
       return `<a class="mitem${on ? " on" : ""}${live ? "" : " off"}" href="${live ? "unit.html?u=" + u.no : "#"}"${live ? "" : ' aria-disabled="true" tabindex="-1"'}>
-        <span class="mnum" style="background:${live ? u.acc : "#C9CED6"}">${LET(u.no)}</span>
+        <span class="mnum" style="background:${live ? u.acc : "var(--line2)"}">${LET(u.no)}</span>
         <span class="mt">${u.topic}<small>${live ? (on ? "You are here" : "Open") : "Coming soon"}</small></span></a>`;
     }).join("");
   }
@@ -43,6 +52,7 @@
 
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-menu]")) { e.preventDefault(); setOpen(!open); return; }
+    const th = e.target.closest("[data-theme-set]"); if (th && window.RGNTheme) { window.RGNTheme.set(th.dataset.themeSet); return; }
     if (e.target === shade || e.target.closest(".mclose")) setOpen(false);
     const a = e.target.closest(".mitem");
     if (a && !a.classList.contains("off")) setOpen(false);
