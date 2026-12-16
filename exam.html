@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#FFFFFF">
+<script src="assets/js/theme.js?v=21"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock exam · RGN_IELTS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css?v=21">
+<style>
+  html,body{height:100%}
+  body.exam{overflow:hidden}
+  .xbar{position:fixed;inset:0 0 auto 0;height:56px;display:flex;align-items:center;gap:14px;padding:0 16px;background:var(--card);border-bottom:1px solid var(--line);z-index:5}
+  .xbar .brand{font-weight:800;letter-spacing:-.01em}
+  .xbar .who{color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .xbar .sec{font-weight:800;white-space:nowrap}
+  .xbar .sp{flex:1}
+  .xbar .left{font-variant-numeric:tabular-nums;font-weight:800;font-size:20px;padding:4px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line);white-space:nowrap}
+  .xbar .left.low{background:var(--bad-soft,#fde8e8);color:var(--bad);border-color:var(--bad)}
+  .xbar .saved{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .xbar .vol{display:flex;align-items:center;gap:6px;font-size:18px}
+  .xbar .vol input{width:110px;accent-color:var(--acc)}
+  #xframe{position:fixed;top:56px;left:0;right:0;bottom:0;width:100%;height:calc(100% - 56px);border:0;background:#fff}
+  .xroom{max-width:720px;margin:0 auto;padding:40px 20px}
+  .xcard{border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:var(--shadow);padding:24px;margin:16px 0}
+  .xcard h1{font-size:28px;margin:0 0 6px;letter-spacing:-.02em}
+  .xcard h2{font-size:20px;margin:0 0 8px}
+  .xsteps{margin:14px 0 0;padding-left:20px;line-height:1.7}
+  .xbig{font-size:17px;padding:14px 22px}
+  .xwait{display:flex;align-items:center;gap:12px;font-weight:700;margin-top:16px}
+  .xpulse{width:12px;height:12px;border-radius:50%;background:var(--ok);animation:xp 1.4s infinite}
+  @keyframes xp{0%{box-shadow:0 0 0 0 rgba(22,163,74,.5)}100%{box-shadow:0 0 0 14px rgba(22,163,74,0)}}
+  .xflow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .xflow span{font-size:13px;font-weight:700;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 11px}
+  .xover{position:fixed;inset:0;background:rgba(10,14,25,.72);display:flex;align-items:center;justify-content:center;z-index:20;padding:20px}
+  .xover .xcard{max-width:460px;text-align:center}
+  .xwarn{position:fixed;left:50%;top:64px;transform:translateX(-50%);background:var(--bad);color:#fff;font-weight:700;padding:10px 16px;border-radius:12px;z-index:8;display:flex;gap:12px;align-items:center;box-shadow:var(--shadow)}
+  .xwarn button{background:#fff;color:var(--bad);border:0;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer}
+  .xmid{position:fixed;top:56px;left:0;right:0;bottom:0;overflow:auto}
+  .xtone{display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .ok-t{color:var(--ok);font-weight:700}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading">Loading…</div></div>
+<script src="assets/js/config.js?v=21"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="assets/js/auth.js?v=21"></script>
+<script src="assets/js/mocktools.js?v=21"></script>
+<script src="assets/js/exam.js?v=21"></script>
+</body>
+</html>

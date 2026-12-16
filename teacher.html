@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=20"></script>
+<script src="assets/js/theme.js?v=21"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Teacher area · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=20">
+<link rel="stylesheet" href="assets/css/app.css?v=21">
 <style>
   .wrap.wide{max-width:1100px}
   .tabs{display:flex;gap:8px;margin:18px 0 6px;flex-wrap:wrap}
@@ -107,6 +107,16 @@
   .mk-bk{margin-top:12px}
   .chip.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok);font-weight:700}
   .chip.warn{background:var(--warn-soft);border-color:var(--hw-line);color:var(--warn);font-weight:700}
+  .mk-key{margin:8px 0 4px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;background:var(--panel)}
+  .mk-key label{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+  .mk-key textarea{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px}
+  .small-btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .mk-start{display:flex;flex-direction:column;gap:12px;align-items:flex-start;border-color:var(--acc)}
+  .mk-go{font-size:17px;padding:14px 24px}
+  .tablewrap{overflow:auto}
+  .stab.live td{vertical-align:middle;font-size:14px}
+  .ldot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line);margin-right:6px;vertical-align:1px}
+  .ldot.on{background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
   .dtoast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--on-ink);padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:80}
   @media (max-width:820px){.mgrid{grid-template-columns:1fr}}
   @media print{
@@ -124,12 +134,13 @@
 <main class="wrap wide" id="main"><div class="loading">Loading…</div></main>
 <div id="print"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/config.js?v=20"></script>
-<script src="assets/js/auth.js?v=20"></script>
-<script src="assets/js/menu.js?v=20"></script>
-<script src="assets/js/hw.js?v=20"></script>
-<script src="assets/js/dash.js?v=20"></script>
-<script src="assets/js/mocksadmin.js?v=20"></script>
-<script src="assets/js/teacher.js?v=20"></script>
+<script src="assets/js/config.js?v=21"></script>
+<script src="assets/js/auth.js?v=21"></script>
+<script src="assets/js/menu.js?v=21"></script>
+<script src="assets/js/hw.js?v=21"></script>
+<script src="assets/js/dash.js?v=21"></script>
+<script src="assets/js/mocktools.js?v=21"></script>
+<script src="assets/js/mocksadmin.js?v=21"></script>
+<script src="assets/js/teacher.js?v=21"></script>
 </body>
 </html>

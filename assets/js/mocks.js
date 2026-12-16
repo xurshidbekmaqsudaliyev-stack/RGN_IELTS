@@ -5,7 +5,7 @@
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const two = (n) => String(n).padStart(2, "0");
   const app = $("#app");
-  let who, M = [], MY = {}, openForm = null;
+  let who, M = [], MY = {}, TODAY = [], openForm = null;
   const toast = (t) => { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3000); };
   const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   const time = (iso) => { const d = new Date(iso); return two(d.getHours()) + ":" + two(d.getMinutes()); };
@@ -15,11 +15,14 @@
   async function load() {
     const [m, b] = await Promise.all([
       RGN.sb.from("mocks").select("id, title, starts_at, room, notes, status").eq("status", "scheduled").gt("starts_at", new Date().toISOString()).order("starts_at"),
-      RGN.sb.from("mock_bookings").select("id, mock_id, full_name, created_at").eq("student_id", who.user.id),
+      RGN.sb.from("mock_bookings").select("id, mock_id, full_name, created_at, mocks(id, title, starts_at, room, status)").eq("student_id", who.user.id),
     ]);
     if (m.error) throw m.error;
     M = m.data || []; MY = {};
     (b.data || []).forEach((x) => (MY[x.mock_id] = x));
+    // booked mocks that are on today (or running now): the way into the exam room
+    TODAY = (b.data || []).map((x) => x.mocks).filter((x) => x && (x.status === "running" || (x.status === "scheduled" && Math.abs(new Date(x.starts_at) - Date.now()) < 12 * 3600e3)))
+      .sort((a, c) => new Date(a.starts_at) - new Date(c.starts_at));
   }
 
   function card(m) {
@@ -42,7 +45,10 @@
   function draw() {
     app.innerHTML = header + `<main class="wrap"><section class="hero"><div class="kick">IELTS practice</div><h1>Sign up for a mock<span>.</span></h1>
       <p>Choose a date, check the details and book your place. It’s a full computer-delivered test: Listening, Reading and Writing.</p></section>
-      ${M.length ? M.map(card).join("") : `<div class="mcard"><p class="msg" style="margin:0">No mocks are scheduled yet. Your teacher will add them here.</p></div>`}
+      ${TODAY.map((x) => `<a class="mcard booked mtoday" href="exam.html?m=${x.id}"><div class="mtop"><div class="mday" style="background:var(--ok)"><b>📝</b><span>${x.status === "running" ? "Now" : "Today"}</span></div>
+        <div style="flex:1;min-width:0"><h3>${esc(x.title)}</h3><div class="mmeta">${x.status === "running" ? "The mock has started" : "Starts at <b>" + time(x.starts_at) + "</b>"}${x.room ? " · " + esc(x.room) : ""}</div></div>
+        <span class="btn" style="align-self:center">Enter the exam room →</span></div></a>`).join("")}
+      ${M.filter((x) => !TODAY.some((t) => t.id === x.id)).length ? M.filter((x) => !TODAY.some((t) => t.id === x.id)).map(card).join("") : TODAY.length ? "" : `<div class="mcard"><p class="msg" style="margin:0">No mocks are scheduled yet. Your teacher will add them here.</p></div>`}
       <p style="margin-top:22px"><a href="./">← Back to the homepage</a></p></main>`;
   }
 
