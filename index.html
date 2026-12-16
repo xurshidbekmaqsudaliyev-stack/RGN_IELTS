@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=21"></script>
+<script src="assets/js/theme.js?v=22"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=21">
+<link rel="stylesheet" href="assets/css/app.css?v=22">
 <style>
   .ugrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:8px 0 30px}
   .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:var(--card);box-shadow:var(--shadow)}
@@ -42,11 +42,11 @@
 <body>
 <header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
 <main class="wrap" id="home"><div class="loading">Loading…</div></main>
-<script src="assets/js/config.js?v=21"></script>
+<script src="assets/js/config.js?v=22"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=21"></script>
-<script src="assets/js/hw.js?v=21"></script>
-<script src="assets/js/menu.js?v=21"></script>
+<script src="assets/js/auth.js?v=22"></script>
+<script src="assets/js/hw.js?v=22"></script>
+<script src="assets/js/menu.js?v=22"></script>
 <script>
 (async function () {
   const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -94,7 +94,10 @@
       const mine = (b.data || []).map((x) => x.mocks).filter((x) => x && x.starts_at > nowIso).sort((x, y) => (x.starts_at < y.starts_at ? -1 : 1))[0];
       const t = (iso) => { const d = new Date(iso); return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + ", " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
       const box = document.getElementById("mockstrip"); if (!box) return;
-      if (live) box.innerHTML = `<a class="mstrip ok" href="exam.html?m=${live.id}"><span class="ic">📝</span><div><b>${live.status === "running" ? "Your mock has started" : "Your mock is today"}: ${esc(live.title)}</b><small>${t(live.starts_at)}${live.room ? " · " + esc(live.room) : ""}</small></div><span class="go">Enter the exam room →</span></a>`;
+      let fresh = null;
+      if (!live) { const r = await RGN.sb.rpc("mock_my_results"); fresh = ((r && r.data) || []).filter((x) => x.sat && Date.now() - new Date(x.starts_at) < 21 * 864e5).pop(); }
+      if (fresh) box.innerHTML = `<a class="mstrip ok" href="mocks.html#results"><span class="ic">📊</span><div><b>Your mock results are ready</b><small>${esc(fresh.title)}${fresh.marks && fresh.marks.bands && fresh.marks.bands.overall != null ? " · overall band " + Number(fresh.marks.bands.overall).toFixed(1) : ""}</small></div><span class="go">See results →</span></a>`;
+      else if (live) box.innerHTML = `<a class="mstrip ok" href="exam.html?m=${live.id}"><span class="ic">📝</span><div><b>${live.status === "running" ? "Your mock has started" : "Your mock is today"}: ${esc(live.title)}</b><small>${t(live.starts_at)}${live.room ? " · " + esc(live.room) : ""}</small></div><span class="go">Enter the exam room →</span></a>`;
       else if (mine) box.innerHTML = `<a class="mstrip ok" href="mocks.html"><span class="ic">📝</span><div><b>Your mock: ${esc(mine.title)}</b><small>${t(mine.starts_at)}${mine.room ? " · " + esc(mine.room) : ""}</small></div><span class="go">Details →</span></a>`;
       else if (m.data && m.data[0]) box.innerHTML = `<a class="mstrip" href="mocks.html"><span class="ic">📝</span><div><b>Mock exam open for booking</b><small>${esc(m.data[0].title)} · ${t(m.data[0].starts_at)}</small></div><span class="go">Sign up →</span></a>`;
     } catch (e) {}

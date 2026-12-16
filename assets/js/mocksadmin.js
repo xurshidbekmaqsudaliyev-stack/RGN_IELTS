@@ -5,7 +5,7 @@
   const sb = RGN.sb;
   const BUCKET = "mocks", MAXB = 50 * 1048576;
   const SITE = location.origin + location.pathname.replace(/teacher\.html.*$/, "");
-  let main, getCtx, C, M = [], CONTENT = {}, BOOK = {}, KEYS = {}, editing = null, openBookings = new Set(), picked = {}, live = null, liveTimer = null;
+  let main, getCtx, C, M = [], CONTENT = {}, BOOK = {}, KEYS = {}, editing = null, openBookings = new Set(), picked = {}, live = null, liveTimer = null, res = null, RS = null;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const two = (n) => String(n).padStart(2, "0");
   const safeName = (n) => n.normalize("NFKD").replace(/[^\w.\-]+/g, "_").replace(/_+/g, "_").slice(-80);
@@ -211,7 +211,7 @@
           <div class="msg">${when(m.starts_at)}${m.room ? " · " + esc(m.room) : ""} · Listening ${Math.round(m.listening_secs / 60)} min · Reading ${Math.round(m.reading_secs / 60)} · Writing ${Math.round(m.writing_secs / 60)}</div>
           <div class="chips" style="margin:8px 0 0"><span class="chip ${m.status === "running" ? "fill" : ""}">${st}</span><span class="chip">${bk.length} booked</span>
             ${r.ready ? `<span class="chip ok">✓ Ready</span>` : `<span class="chip warn">Missing: ${r.items.filter((x) => !x[1]).map((x) => x[0]).join(", ")}</span>`}</div></div>
-        <div class="mk-btns">${m.status === "scheduled" || m.status === "running" || m.status === "finished" ? `<button class="small-btn pri" data-mk-live="${m.id}">${m.status === "finished" ? "Scores" : "▶ Live view"}</button>` : ""}
+        <div class="mk-btns">${m.status === "scheduled" || m.status === "running" ? `<button class="small-btn pri" data-mk-live="${m.id}">▶ Live view</button>` : `<button class="small-btn pri" data-mk-res="${m.id}">📊 Results &amp; marking</button>`}
           <button class="small-btn" data-mk-book="${m.id}">${open ? "Hide" : "Bookings"} (${bk.length})</button>
           <button class="small-btn" data-mk-remind="${m.id}">📋 Reminder</button>
           ${m.status === "scheduled" ? `<button class="small-btn" data-mk-edit="${m.id}">✎ Edit</button>` : ""}
@@ -225,6 +225,7 @@
   function draw() {
     C = getCtx();
     if (live) return drawLive();
+    if (res) return drawResults();
     const now = Date.now();
     const upc = M.filter((m) => m.status === "running" || (m.status === "scheduled" && new Date(m.starts_at) >= now - 12 * 3600e3)).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
     const past = M.filter((m) => !upc.includes(m));
@@ -259,6 +260,10 @@
     if (mm.data) Object.assign(m, mm.data);
     if (t.data) LV.offset = new Date(t.data).getTime() - Date.now();
     LV.attempts = a.data || [];
+    if (m.status === "running" && timeline(m, null).section === "done" && !LV.autoFinished) {
+      const lastEnd = Math.max(...LV.attempts.map((a) => { const t = timeline(m, a); return t.section === "done" ? 0 : 1; }), 0);
+      if (!lastEnd) { LV.autoFinished = true; await sb.rpc("mock_finish", { p_mock: live }); const r = await sb.from("mocks").select("*").eq("id", live).maybeSingle(); if (r.data) Object.assign(m, r.data); }
+    }
     if (m.status !== "scheduled") {
       const s = await sb.rpc("mock_score", { p_mock: live });
       if (!s.error) LV.scores = s.data || [];
@@ -295,7 +300,7 @@
     main.innerHTML = `<section class="shead"><div class="kick">Teacher area · Mocks · Live view</div><h2>${esc(m.title)}</h2><p>${when(m.starts_at)}${m.room ? " · " + esc(m.room) : ""}</p></section>
       ${C.tabsHtml()}<div id="mocks-root"><div id="mk-live">
       <div class="row" style="margin:14px 0"><button class="small-btn" id="mk-back">← All mocks</button><span style="flex:1"></span>
-        ${m.status === "running" ? `<button class="small-btn danger" id="mk-finish">■ Finish the mock now</button>` : ""}</div>
+        ${m.status === "running" ? `<button class="small-btn danger" id="mk-finish">■ Finish the mock now</button>` : m.status === "finished" || m.status === "released" ? `<button class="small-btn pri" data-mk-res="${m.id}">📊 Results &amp; marking</button>` : ""}</div>
       <div class="tiles">
         <div class="tile"><b style="font-size:22px">${label[g.section]}</b><span>${g.section !== "waiting" && g.section !== "done" ? "Time left: " + mmss(g.left) : m.status === "scheduled" ? "Press Start when everyone is ready" : "All sections are over"}</span></div>
         <div class="tile"><b>${joined}<small>/${bk.length}</small></b><span>Joined</span></div>
@@ -314,6 +319,142 @@
     liveTimer = setInterval(() => { if (!$("#mk-live")) { clearInterval(liveTimer); live = null; return; } pollLive(); }, 4000);
   }
 
+  /* ---------- results & marking ---------- */
+  const SKILLS = ["listening", "reading", "writing", "speaking", "overall"];
+  async function openResults(id) {
+    live = null; clearInterval(liveTimer); res = id;
+    main.innerHTML = `<section class="shead"><div class="kick">Teacher area · Mocks</div><h2>Results &amp; marking</h2></section>${C.tabsHtml()}<div id="mocks-root"><div class="loading">Loading…</div></div>`;
+    const [a, sc, b, mm] = await Promise.all([
+      sb.from("mock_attempts").select("*").eq("mock_id", id),
+      sb.rpc("mock_score", { p_mock: id }),
+      sb.from("mock_bookings").select("id, mock_id, full_name, created_at, student_id, students(username, display_name, groups(name))").eq("mock_id", id).order("created_at"),
+      sb.from("mocks").select("*").eq("id", id).maybeSingle(),
+    ]);
+    const m = M.find((x) => x.id === id); if (mm.data) Object.assign(m, mm.data);
+    if (b.data) BOOK[id] = b.data;
+    const A = {}, SC = {};
+    (a.data || []).forEach((x) => (A[x.student_id] = x));
+    (sc.data || []).forEach((x) => ((SC[x.student_id] = SC[x.student_id] || {})[x.section] = x));
+    RS = { id, A, SC, open: RS && RS.id === id ? RS.open : null, pic: RS && RS.id === id ? RS.pic : null, hist: {} };
+    const f = (CONTENT[id] && CONTENT[id].files) || {};
+    if (!RS.pic && f.t1img && f.t1img.serve) { const d = await sb.storage.from(BUCKET).download(f.t1img.serve); if (d.data) RS.pic = URL.createObjectURL(d.data); }
+    drawResults();
+  }
+  function bandsFor(sid) {
+    const a = RS.A[sid], mk = (a && a.marks) || {}, sc = RS.SC[sid] || {};
+    const lr = (k) => sc[k] ? MockTools.band(k, sc[k].raw, sc[k].total) : null;
+    const b = { listening: lr("listening"), reading: lr("reading"), writing: MockTools.writingBand(mk), speaking: mk.speaking === "" || mk.speaking == null ? null : +mk.speaking };
+    b.overall = MockTools.overall(b.listening, b.reading, b.writing, b.speaking);
+    return b;
+  }
+  const rawFor = (sid) => { const sc = RS.SC[sid] || {}, o = {}; ["listening", "reading"].forEach((k) => { if (sc[k]) o[k] = [sc[k].raw, sc[k].total]; }); return o; };
+  const marked = (sid) => { const b = bandsFor(sid); return b.writing != null && b.speaking != null; };
+  function drawResults() {
+    const id = res, m = M.find((x) => x.id === id), bk = BOOK[id] || [], present = bk.filter((x) => RS.A[x.student_id]);
+    const nMarked = present.filter((x) => marked(x.student_id)).length;
+    const rows = bk.map((x) => {
+      const a = RS.A[x.student_id], sid = x.student_id;
+      if (!a) return `<tr class="absent"><td><b>${esc(x.full_name)}</b><div class="msg">${esc(x.students ? x.students.username : "")}</div></td><td colspan="7" class="msg">Absent: did not join the mock</td></tr>`;
+      const B = bandsFor(sid), r = rawFor(sid);
+      const cell = (k) => r[k] ? `${r[k][0]}/${r[k][1]} <span class="bandpill">${MockTools.fmt(B[k])}</span>` : "–";
+      return `<tr class="${RS.open === sid ? "on" : ""}"><td><b>${esc(x.full_name)}</b><div class="msg">${esc(x.students ? x.students.username : "")}</div></td>
+        <td>${cell("listening")}</td><td>${cell("reading")}</td>
+        <td>${B.writing != null ? `<span class="bandpill">${MockTools.fmt(B.writing)}</span>` : `<span class="chip warn">To mark</span>`}</td>
+        <td>${B.speaking != null ? `<span class="bandpill">${MockTools.fmt(B.speaking)}</span>` : `<span class="msg">–</span>`}</td>
+        <td>${B.overall != null ? `<b class="ovr">${MockTools.fmt(B.overall)}</b>` : "–"}</td>
+        <td>${a.leaves ? `<b style="color:var(--bad)">${a.leaves}</b>` : "0"}</td>
+        <td style="text-align:right;white-space:nowrap"><button class="small-btn ${RS.open === sid ? "" : "pri"}" data-rs-open="${sid}">${RS.open === sid ? "Close" : marked(sid) ? "✎ Open" : "✎ Mark"}</button></td></tr>
+        ${RS.open === sid ? `<tr class="mkrow"><td colspan="8">${markHtml(x)}</td></tr>` : ""}`;
+    }).join("");
+    const rel = m.status === "released";
+    main.innerHTML = `<section class="shead"><div class="kick">Teacher area · Mocks · Results &amp; marking</div><h2>${esc(m.title)}</h2><p>${when(m.starts_at)}${m.room ? " · " + esc(m.room) : ""}</p></section>
+      ${C.tabsHtml()}<div id="mocks-root"><div id="mk-res">
+      <div class="row" style="margin:14px 0"><button class="small-btn" id="mk-back">← All mocks</button></div>
+      <div class="gcard rs-bar"><div><b>${rel ? "✓ Results are released" : "Results are not released yet"}</b>
+          <div class="msg">${rel ? "Students see their result card in ☰ → Sign up for a mock → My results. You can still change marks; students see the change." : `Marked: <b>${nMarked} of ${present.length}</b> students who sat the mock (writing and speaking). Students see nothing until you release.`}</div></div>
+        <div class="mk-btns">${rel ? `<button class="small-btn" id="rs-msg">📋 Results message</button><button class="small-btn" id="rs-unrelease">↩ Take back</button>` : `<button class="btn" id="rs-release">📣 Release results</button>`}</div></div>
+      <div class="tablewrap"><table class="stab live rs"><tr><th>Student</th><th>Listening</th><th>Reading</th><th>Writing</th><th>Speaking</th><th>Overall</th><th>Left screen</th><th></th></tr>${rows || `<tr><td colspan="8" class="msg">Nobody booked this mock.</td></tr>`}</table></div>
+      <p class="msg">Listening and Reading are marked automatically against your answer key (bands use the official conversion, scaled to 40 questions). Writing: whole bands for each criterion; Task 2 counts twice as much as Task 1. Overall: the average of the four skills, to the nearest half band.</p></div></div>`;
+    MockTools.bindCharts(main);
+    if (RS.open) { const r = $(".mkrow"); if (r && RS.scroll) { r.scrollIntoView({ block: "start" }); RS.scroll = false; } }
+  }
+  function markHtml(bk) {
+    const sid = bk.student_id, a = RS.A[sid], mk = a.marks || {}, wr = (a.answers || {}).writing || {}, w = (CONTENT[res] && CONTENT[res].writing) || {}, sc = RS.SC[sid] || {};
+    const words = (t) => (String(t || "").match(/[A-Za-z0-9À-ɏ]+(?:['’-][A-Za-z0-9À-ɏ]+)*/g) || []).length;
+    const sel = (t, k) => `<select data-crit="${t}.${k}"><option value="">–</option>${[9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map((n) => `<option ${mk[t] && mk[t][k] !== "" && mk[t][k] != null && +mk[t][k] === n ? "selected" : ""}>${n}</option>`).join("")}</select>`;
+    const task = (t, n) => {
+      const txt = wr[t] || "", wc = words(txt), min = n === 1 ? 150 : 250, avg = MockTools.taskAvg(t, mk[t]);
+      return `<div class="rs-task"><h4>Writing Task ${n} <span class="msg">· ${wc} words${wc < min ? ` <b style="color:var(--warn)">(under ${min})</b>` : ""}</span></h4>
+        <div class="rs-cols"><div class="rs-prompt">${esc(w[t] || "")}${n === 1 && RS.pic ? `<img src="${RS.pic}" alt="Task 1 picture">` : ""}</div>
+          <div class="rs-text">${txt.trim() ? esc(txt) : `<i class="msg">Nothing written.</i>`}</div></div>
+        <div class="rs-crit">${MockTools.CRIT[t].map(([k, label]) => `<label>${label}${sel(t, k)}</label>`).join("")}
+          <span class="rs-tb">Task ${n}: <b id="rs-tb-${t}">${avg == null ? "–" : MockTools.fmt(MockTools.half(avg))}</b></span></div></div>`;
+    };
+    const items = (k) => { const s = sc[k]; if (!s) return ""; return `<details class="rs-items"><summary>${k === "listening" ? "🎧 Listening" : "📖 Reading"} answers · ${s.raw}/${s.total} correct</summary>
+      <div class="rs-grid">${(s.items || []).map((it) => `<div class="${it.ok ? "ok" : "no"}"><b>${it.item}</b><span>${it.given ? esc(it.given) : "<i>blank</i>"}</span>${it.ok ? "✓" : `✗ <small>${esc(it.show)}</small>`}</div>`).join("")}</div></details>`; };
+    const B = bandsFor(sid);
+    return `<div class="rs-mark" id="rs-mark">
+      ${task("t1", 1)}${task("t2", 2)}
+      <div class="rs-sum"><div><span>Writing band</span><b id="rs-wb">${MockTools.fmt(B.writing)}</b></div>
+        <label>Speaking band<select id="rs-sp"><option value="">–</option>${[9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0].map((n) => `<option ${mk.speaking !== "" && mk.speaking != null && +mk.speaking === n ? "selected" : ""} value="${n}">${n.toFixed(1)}</option>`).join("")}</select></label>
+        <div><span>Overall</span><b id="rs-ov">${MockTools.fmt(B.overall)}</b></div></div>
+      <label class="rs-com">Comment for the student (optional)<textarea id="rs-comment" rows="3" placeholder="e.g. Clear overview in Task 1. In Task 2, develop each main idea with an example.">${esc(mk.comment || "")}</textarea></label>
+      <div class="actions"><button class="btn" id="rs-save">Save marks</button><button class="btn ghost" id="rs-next">Save &amp; next student</button><button class="btn ghost" id="rs-card">🖨 Result card</button><span class="msg" id="rs-msgx"></span></div>
+      ${items("listening")}${items("reading")}
+      <div id="rs-hist"></div></div>`;
+  }
+  function readMarks() {
+    const sid = RS.open, a = RS.A[sid], mk = JSON.parse(JSON.stringify(a.marks || {}));
+    document.querySelectorAll("[data-crit]").forEach((el) => { const [t, k] = el.dataset.crit.split("."); mk[t] = mk[t] || {}; mk[t][k] = el.value === "" ? "" : +el.value; });
+    mk.speaking = $("#rs-sp").value === "" ? "" : +$("#rs-sp").value;
+    mk.comment = $("#rs-comment").value.trim();
+    return mk;
+  }
+  function liveBands() {
+    const sid = RS.open, a = RS.A[sid], keep = a.marks; a.marks = readMarks();
+    const B = bandsFor(sid);
+    ["t1", "t2"].forEach((t) => { const v = MockTools.taskAvg(t, a.marks[t]); $("#rs-tb-" + t).textContent = v == null ? "–" : MockTools.fmt(MockTools.half(v)); });
+    $("#rs-wb").textContent = MockTools.fmt(B.writing); $("#rs-ov").textContent = MockTools.fmt(B.overall);
+    a.marks = keep;
+  }
+  async function saveMarks(sid, mk) {
+    const a = RS.A[sid]; mk = mk || a.marks || {};
+    a.marks = mk; mk.bands = bandsFor(sid); mk.raw = rawFor(sid); a.marks = mk;
+    const { error } = await sb.from("mock_attempts").update({ marks: mk }).eq("mock_id", res).eq("student_id", sid);
+    if (error) throw new Error(error.message);
+  }
+  async function loadHistory(sid) {
+    const box = $("#rs-hist"); if (!box) return;
+    const { data } = await sb.from("mock_attempts").select("mock_id, marks, mocks(title, starts_at, status)").eq("student_id", sid);
+    const rows = (data || []).filter((x) => x.mocks && x.marks && x.marks.bands && x.marks.bands.overall != null && (x.mocks.status === "released" || x.mocks.status === "finished"))
+      .sort((p, q) => new Date(p.mocks.starts_at) - new Date(q.mocks.starts_at))
+      .map((x) => ({ label: x.mocks.title, short: new Date(x.mocks.starts_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }), bands: x.marks.bands }));
+    if (!$("#rs-hist")) return;
+    box.innerHTML = rows.length ? `<h4 style="margin:18px 0 6px">Band history · overall band in each mock (hover a point for the four skills)</h4>${MockTools.historyChart(rows)}${MockTools.historyTable(rows)}` : "";
+    MockTools.bindCharts(box);
+  }
+  function cardFor(sid) {
+    const m = M.find((x) => x.id === res), bk = (BOOK[res] || []).find((x) => x.student_id === sid), a = RS.A[sid];
+    return MockTools.resultCard({ name: bk.full_name, title: m.title, date: m.starts_at, room: m.room, bands: bandsFor(sid), raw: rawFor(sid), marks: a.marks || {} });
+  }
+  async function releaseAll(btn) {
+    const m = M.find((x) => x.id === res), bk = BOOK[res] || [], present = bk.filter((x) => RS.A[x.student_id]);
+    const un = present.filter((x) => !marked(x.student_id));
+    if (!confirm(un.length ? `${un.length} student${un.length > 1 ? "s are" : " is"} not fully marked yet (${un.map((x) => x.full_name).join(", ")}). Their writing or speaking band will show as “–”.\n\nRelease the results to all students anyway?` : `Release the results of “${m.title}” to all students now?`)) return;
+    btn.disabled = true;
+    try {
+      for (const x of present) await saveMarks(x.student_id);              // final bands with the current answer key
+      const { error } = await sb.rpc("mock_release", { p_mock: res, p_release: true });
+      if (error) throw new Error(error.message);
+    } catch (e) { btn.disabled = false; alert("Not released: " + e.message); return; }
+    m.status = "released"; toast("Results released ✓"); drawResults();
+  }
+  async function resultsMessage() {
+    const m = M.find((x) => x.id === res);
+    const txt = `📊 Results are ready: ${m.title}\n\nLog in to RGN_IELTS → ☰ menu → 📝 Sign up for a mock → My results.\nYou can see your band for each skill, your writing marks and comments, your answers, and save your result card as a PDF.\n\n${SITE}mocks.html`;
+    try { await navigator.clipboard.writeText(txt); toast("Copied. Paste it into your Telegram group."); } catch (e) { prompt("Copy this message:", txt); }
+  }
+
   async function remind(id) {
     const m = M.find((x) => x.id === id), bk = BOOK[id] || [];
     const txt = `📝 IELTS Mock: ${m.title}\n📅 ${when(m.starts_at)}${m.room ? `\n📍 ${m.room}` : ""}\n🎧 Listening → 📖 Reading → ✍️ Writing · about 2 h 35 min, no breaks\n` +
@@ -326,6 +467,7 @@
   function bind() {
     if (bound) return; bound = true;
     main.addEventListener("change", async (e) => {
+      if (e.target.closest("#rs-mark") && (e.target.matches("[data-crit]") || e.target.id === "rs-sp")) { liveBands(); return; }
       const inp = e.target.closest("[data-mkfile]"); if (!inp || !$("#mocks-root")) return;
       const k = inp.dataset.mkfile, file = inp.files[0];
       if (!file) { delete picked[k]; return; }
@@ -337,7 +479,29 @@
       if (t.id === "mk-new") { editing = "new"; picked = {}; draw(); return; }
       if (t.id === "mk-cancel") { editing = null; picked = {}; draw(); return; }
       if (t.id === "mk-save") { save(t); return; }
-      if (t.id === "mk-back") { live = null; clearInterval(liveTimer); await load(); draw(); return; }
+      if (t.id === "mk-back") { live = null; res = null; RS = null; clearInterval(liveTimer); await load(); draw(); return; }
+      const ro = t.closest("[data-mk-res]"); if (ro) { await load(); openResults(ro.dataset.mkRes); return; }
+      const op = t.closest("[data-rs-open]");
+      if (op) { const sid = op.dataset.rsOpen; RS.open = RS.open === sid ? null : sid; RS.scroll = true; drawResults(); if (RS.open) loadHistory(RS.open); return; }
+      if (t.id === "rs-save" || t.id === "rs-next") {
+        const msg = $("#rs-msgx"), sid = RS.open; t.disabled = true;
+        try { await saveMarks(sid, readMarks()); } catch (er) { t.disabled = false; msg.className = "msg err"; msg.textContent = "Not saved: " + er.message; return; }
+        if (t.id === "rs-next") {
+          const order = (BOOK[res] || []).filter((x) => RS.A[x.student_id]).map((x) => x.student_id), i = order.indexOf(sid);
+          const nxt = order.slice(i + 1).find((x) => !marked(x)) || order.slice(0, i).find((x) => !marked(x)) || order[i + 1] || null;
+          RS.open = nxt; RS.scroll = true; drawResults(); if (nxt) loadHistory(nxt); toast("Saved ✓"); return;
+        }
+        drawResults(); loadHistory(sid); toast("Saved ✓"); return;
+      }
+      if (t.id === "rs-card") { const sid = RS.open, a = RS.A[sid], keep = a.marks; a.marks = readMarks(); const html = cardFor(sid); a.marks = keep; MockTools.printCard(html, "Result card"); return; }
+      if (t.id === "rs-release") { releaseAll(t); return; }
+      if (t.id === "rs-msg") { resultsMessage(); return; }
+      if (t.id === "rs-unrelease") {
+        if (!confirm("Take the results back? Students will not see them until you release again.")) return;
+        const { error } = await sb.rpc("mock_release", { p_mock: res, p_release: false });
+        if (error) { alert(error.message); return; }
+        M.find((x) => x.id === res).status = "finished"; drawResults(); return;
+      }
       if (t.id === "mk-start") {
         const m = M.find((x) => x.id === live), bk = BOOK[live] || [], rd = LV.attempts.filter((a) => a.ready_at).length;
         if (!confirm(`Start “${m.title}” for everyone now?\n\n${rd} of ${bk.length} booked students are ready. Listening begins immediately and cannot be paused.`)) return;
@@ -392,6 +556,7 @@
     render: async (m, g) => {
       main = m; getCtx = g; C = g(); bind();
       if (!live) clearInterval(liveTimer);
+      if (res) { try { await load(); } catch (e) {} return openResults(res); }
       main.innerHTML = `<section class="shead"><div class="kick">Teacher area</div><h2>Mocks</h2></section>${C.tabsHtml()}<div class="loading" id="mocks-root">Loading…</div>`;
       try { await load(); } catch (e) { $("#mocks-root").textContent = "Could not load mocks: " + e.message; return; }
       if (live) openLive(live); else draw();

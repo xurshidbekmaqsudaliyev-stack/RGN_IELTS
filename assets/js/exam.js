@@ -77,7 +77,7 @@
     app.innerHTML = `<div class="xbar"><span class="brand">RGN_IELTS</span><span class="who">${esc(S.full_name)}</span><span class="sec">${LABEL[sec]}</span><span class="sp"></span>
       ${sec === "listening" ? `<label class="vol" title="Volume">🔈<input type="range" id="x-vol" min="0" max="1" step="0.05" value="${volume}"></label>` : ""}
       <span class="saved" id="x-saved"></span><span class="left" id="x-left">--:--</span></div>
-      ${sec === "writing" ? `<div class="xmid"><div class="xroom"><div class="xcard"><h1>Writing</h1><p>Your teacher will give you the writing tasks for this mock. The timer at the top shows the time left.</p></div></div></div>` : `<iframe id="xframe" title="${sec}" sandbox="allow-scripts"></iframe>`}
+      ${sec === "writing" ? writingHtml() : `<iframe id="xframe" title="${sec}" sandbox="allow-scripts"></iframe>`}
       <div id="x-over"></div><div id="x-warn"></div>`;
     paint();
   }
@@ -93,9 +93,10 @@
 
   /* ---------- the running exam ---------- */
   async function enter(sec) {
-    section = sec; shown = sec; answers = (S.answers && typeof S.answers === "object") ? Object.assign({}, S.answers) : {}; dirty = false; frameLoaded = false; total = 0; lastSaved = null;
+    section = sec; shown = sec; answers = (S.answers && typeof S.answers === "object") ? Object.assign({}, S.answers) : {};
+    if (sec === "writing") answers = { t1: answers.t1 || "", t2: answers.t2 || "" }; dirty = false; frameLoaded = false; total = 0; lastSaved = null;
     sectionScreen(sec);
-    if (sec === "writing") return;
+    if (sec === "writing") { loadPicture(); showTask(wTask); return; }
     const frame = $("#xframe");
     try {
       const html = await download(S.file, "text");
@@ -165,6 +166,40 @@
   window.__exam = () => ({ section, needTap, audioOn, paused: AUD ? AUD.paused : null, t: AUD ? AUD.currentTime : null, src: AUD ? String(AUD.src).slice(0, 30) : null, err: AUD && AUD.error ? AUD.error.code : null });
   function stopAudio() { audioOn = false; if (AUD) { try { AUD.pause(); } catch (e) {} } if (needTap) { needTap = false; const o = $("#x-over"); if (o) o.innerHTML = ""; } }
 
+  /* ---------- writing: two tasks, one shared timer, no submit button ---------- */
+  let wTask = 1, picUrl = null;
+  const words = (t) => (String(t || "").match(/[A-Za-z0-9\u00C0-\u024F]+(?:['’-][A-Za-z0-9\u00C0-\u024F]+)*/g) || []).length;
+  const para = (t) => esc(t || "").split(/\n{2,}/).map((x) => `<p>${x.replace(/\n/g, "<br>")}</p>`).join("");
+  function writingHtml() {
+    const P = S.prompts || {};
+    const pane = (n) => `<div class="wtask" id="wt${n}" hidden>
+        <div class="wq"><div class="wh">Writing Task ${n}</div><p class="wmeta">You should spend about ${n === 1 ? 20 : 40} minutes on this task.</p>
+          <div class="wprompt">${para(P["t" + n]) || "<p><i>Your teacher will give you this task.</i></p>"}</div>
+          ${n === 1 ? `<div class="wpic" id="wpic"></div>` : ""}
+          <p class="wmeta"><b>Write at least ${n === 1 ? 150 : 250} words.</b></p></div>
+        <div class="wa"><textarea id="wtext${n}" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Type your answer to Task ${n} here.">${esc(answers["t" + n] || "")}</textarea>
+          <div class="wcount"><span id="wc${n}">${words(answers["t" + n])}</span> words</div></div></div>`;
+    return `<div class="xmid wmid">${pane(1)}${pane(2)}</div>
+      <div class="wtabs"><button data-wtask="1" id="wtab1">Task 1 <small id="wtc1">${words(answers.t1)} words</small></button><button data-wtask="2" id="wtab2">Task 2 <small id="wtc2">${words(answers.t2)} words</small></button>
+        <span class="wnote">No submit button: your writing is saved as you type and sent automatically when the time is up.</span></div>`;
+  }
+  function showTask(n) {
+    wTask = n;
+    [1, 2].forEach((k) => { const p = $("#wt" + k); if (p) p.hidden = k !== n; const b = $("#wtab" + k); if (b) b.classList.toggle("on", k === n); });
+    const ta = $("#wtext" + n); if (ta) ta.focus();
+  }
+  async function loadPicture() {
+    const box = $("#wpic"); if (!box || !S.file) return;
+    try { if (!picUrl) picUrl = URL.createObjectURL(await download(S.file, "blob")); box.innerHTML = `<img src="${picUrl}" alt="Task 1 picture">`; }
+    catch (e) { box.innerHTML = `<p class="msg">The picture did not load. Tell your teacher.</p>`; }
+  }
+  function readWriting() {
+    if (section !== "writing") return;
+    const t1 = $("#wtext1"), t2 = $("#wtext2"); if (!t1 || !t2) return;
+    const a = { t1: t1.value, t2: t2.value };
+    if (a.t1 !== answers.t1 || a.t2 !== answers.t2) { answers = a; dirty = true; }
+  }
+
   /* answers: from the test inside the frame */
   window.addEventListener("message", (e) => {
     const f = $("#xframe"); if (!f || e.source !== f.contentWindow) return;
@@ -179,7 +214,7 @@
     }
   });
   async function save(force) {
-    if (!section || section === "writing" || (!dirty && !force)) return;
+    if (!section || (!dirty && !force)) return;
     const snap = answers, sec = section;
     dirty = false;
     const { error } = await sb().rpc("mock_save", { p_mock: MOCK, p_section: sec, p_answers: snap });
@@ -203,9 +238,9 @@
       left.classList.toggle("low", ms < 5 * 60e3);
     }
     const sv = $("#x-saved");
-    if (sv && section && section !== "writing") {
-      const n = Object.keys(answers).length;
-      sv.textContent = `${n}${total ? "/" + total : ""} answered` + (lastSaved ? ` · saved ${two(lastSaved.getHours())}:${two(lastSaved.getMinutes())}:${two(lastSaved.getSeconds())}` : "");
+    if (sv && section) {
+      const n = Object.keys(answers).length, at = lastSaved ? ` · saved ${two(lastSaved.getHours())}:${two(lastSaved.getMinutes())}:${two(lastSaved.getSeconds())}` : "";
+      sv.textContent = section === "writing" ? `Task 1: ${words(answers.t1)} words · Task 2: ${words(answers.t2)} words${at}` : `${n}${total ? "/" + total : ""} answered${at}`;
     }
     const warn = $("#x-warn");
     if (warn) warn.innerHTML = section && !document.fullscreenElement && document.fullscreenEnabled ? `<div class="xwarn">You left full screen. Please go back. <button id="x-fs">⛶ Full screen</button></div>` : "";
@@ -220,7 +255,9 @@
     if (ending) return; ending = true;
     const was = section;
     try {
-      if (was === "listening" || was === "reading") { await collectFinal(); await save(true); }
+      if (was === "listening" || was === "reading") await collectFinal();
+      if (was === "writing") readWriting();
+      await save(true);
       if (was === "listening") stopAudio();
       for (let i = 0; i < 10; i++) {
         try { await state(); } catch (e) { await new Promise((r) => setTimeout(r, 1500)); continue; }
@@ -247,7 +284,7 @@
     if (ending) return;
     if (prev && S.section !== prev) {
       ending = true;
-      try { if (prev !== "writing") { await collectFinal(); await save(true); } if (prev === "listening") stopAudio(); } finally { ending = false; }
+      try { if (prev === "writing") readWriting(); else await collectFinal(); await save(true); if (prev === "listening") stopAudio(); } finally { ending = false; }
     }
     route();
     if (section === "listening") sync();
@@ -262,14 +299,19 @@
   function left() { if (section) { leavesPending++; } }
   document.addEventListener("visibilitychange", () => { if (document.hidden) left(); else if (section === "listening") sync(); });
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) left(); paint(); });
-  window.addEventListener("beforeunload", (e) => { if (section && section !== "writing") { save(true); e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", (e) => { if (section) { if (section === "writing") readWriting(); save(true); e.preventDefault(); e.returnValue = ""; } });
 
   app.addEventListener("input", (e) => {
+    if (e.target.id === "wtext1" || e.target.id === "wtext2") {
+      readWriting(); const n = e.target.id.slice(-1), w = words(e.target.value);
+      $("#wc" + n).textContent = w; $("#wtc" + n).textContent = w + " words"; paint(); return;
+    }
     if (e.target.id === "x-vol") { volume = +e.target.value; if (AUD) AUD.volume = volume; try { localStorage.setItem("rgn:mockvol", volume); } catch (er) {} }
   });
   app.addEventListener("click", async (e) => {
     const t = e.target;
     if (t.id === "x-tone") { tone(); return; }
+    const wt = t.closest("[data-wtask]"); if (wt) { showTask(+wt.dataset.wtask); return; }
     if (t.id === "x-ready") {
       unlockAudio(); fullscreen();
       if (!S.ready) { t.disabled = true; const { error } = await sb().rpc("mock_ready", { p_mock: MOCK }); if (error) { t.disabled = false; alert(error.message); return; } S.ready = true; }

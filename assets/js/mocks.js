@@ -5,7 +5,7 @@
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const two = (n) => String(n).padStart(2, "0");
   const app = $("#app");
-  let who, M = [], MY = {}, TODAY = [], openForm = null;
+  let who, M = [], MY = {}, TODAY = [], RES = [], openForm = null, openAns = null;
   const toast = (t) => { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3000); };
   const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   const time = (iso) => { const d = new Date(iso); return two(d.getHours()) + ":" + two(d.getMinutes()); };
@@ -13,10 +13,12 @@
     <div class="ttl">Mock exams<small>RGN_IELTS</small></div></div></header>`;
 
   async function load() {
-    const [m, b] = await Promise.all([
+    const [m, b, r] = await Promise.all([
       RGN.sb.from("mocks").select("id, title, starts_at, room, notes, status").eq("status", "scheduled").gt("starts_at", new Date().toISOString()).order("starts_at"),
       RGN.sb.from("mock_bookings").select("id, mock_id, full_name, created_at, mocks(id, title, starts_at, room, status)").eq("student_id", who.user.id),
+      RGN.sb.rpc("mock_my_results"),
     ]);
+    RES = (r && r.data) || [];
     if (m.error) throw m.error;
     M = m.data || []; MY = {};
     (b.data || []).forEach((x) => (MY[x.mock_id] = x));
@@ -42,18 +44,48 @@
     </div>`;
   }
 
+  /* ---------- my results (released by the teacher) ---------- */
+  const para = (t) => esc(t || "").replace(/\n/g, "<br>");
+  const wcount = (t) => (String(t || "").match(/[A-Za-z0-9\u00C0-\u024F]+(?:['’-][A-Za-z0-9\u00C0-\u024F]+)*/g) || []).length;
+  function cardOf(x) {
+    const mk = x.marks || {};
+    return MockTools.resultCard({ name: x.full_name, title: x.title, date: x.starts_at, room: x.room, bands: mk.bands || {}, raw: mk.raw || {}, marks: mk });
+  }
+  function answersHtml(x) {
+    const it = x.items || {}, w = x.writing || {}, p = x.prompts || {};
+    const sec = (k, label) => it[k] ? `<h4>${label} · ${it[k].filter((i) => i.ok).length}/${it[k].length} correct</h4><div class="rgrid">${it[k].map((i) => `<div class="${i.ok ? "ok" : "no"}"><b>${i.item}</b><span>${i.given ? esc(i.given) : "<i>blank</i>"}</span>${i.ok ? "✓" : `<em>✗ ${esc(i.show)}</em>`}</div>`).join("")}</div>` : "";
+    const task = (t, n) => `<h4>Writing Task ${n} · ${wcount(w[t])} words</h4>${p[t] ? `<div class="rprompt">${para(p[t])}</div>` : ""}<div class="rtext">${w[t] && w[t].trim() ? para(w[t]) : "<i>Nothing written.</i>"}</div>`;
+    return `<div class="rans">${sec("listening", "🎧 Listening")}${sec("reading", "📖 Reading")}${task("t1", 1)}${task("t2", 2)}</div>`;
+  }
+  function resultsHtml() {
+    if (!RES.length) return "";
+    const sat = RES.filter((x) => x.sat);
+    const rows = sat.map((x) => ({ label: x.title, short: new Date(x.starts_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }), bands: (x.marks || {}).bands || {} }));
+    const chart = rows.filter((r) => r.bands.overall != null).length
+      ? `<div class="mcard"><h3>Your band history</h3><p class="mmeta" style="margin:0 0 8px">Overall band in each mock. Hover or tap a point to see all four skills.</p>${MockTools.historyChart(rows)}${MockTools.historyTable(rows)}</div>` : "";
+    const cards = RES.slice().reverse().map((x) => x.sat
+      ? `<div class="rwrap">${cardOf(x)}<div class="actions" style="margin-top:10px"><button class="btn" data-pdf="${x.mock_id}">🖨 Save as PDF</button><button class="btn ghost" data-ans="${x.mock_id}">${openAns === x.mock_id ? "Hide my answers" : "See my answers"}</button></div>${openAns === x.mock_id ? answersHtml(x) : ""}</div>`
+      : `<div class="mcard"><h3>${esc(x.title)}</h3><p class="msg" style="margin:0">You booked this mock but did not take it.</p></div>`).join("");
+    return `<section id="results"><div class="kick" style="margin-top:8px">My results</div>${chart}${cards}</section><div class="kick" style="margin-top:26px">Upcoming mocks</div>`;
+  }
+
   function draw() {
     app.innerHTML = header + `<main class="wrap"><section class="hero"><div class="kick">IELTS practice</div><h1>Sign up for a mock<span>.</span></h1>
       <p>Choose a date, check the details and book your place. It’s a full computer-delivered test: Listening, Reading and Writing.</p></section>
+      ${resultsHtml()}
       ${TODAY.map((x) => `<a class="mcard booked mtoday" href="exam.html?m=${x.id}"><div class="mtop"><div class="mday" style="background:var(--ok)"><b>📝</b><span>${x.status === "running" ? "Now" : "Today"}</span></div>
         <div style="flex:1;min-width:0"><h3>${esc(x.title)}</h3><div class="mmeta">${x.status === "running" ? "The mock has started" : "Starts at <b>" + time(x.starts_at) + "</b>"}${x.room ? " · " + esc(x.room) : ""}</div></div>
         <span class="btn" style="align-self:center">Enter the exam room →</span></div></a>`).join("")}
       ${M.filter((x) => !TODAY.some((t) => t.id === x.id)).length ? M.filter((x) => !TODAY.some((t) => t.id === x.id)).map(card).join("") : TODAY.length ? "" : `<div class="mcard"><p class="msg" style="margin:0">No mocks are scheduled yet. Your teacher will add them here.</p></div>`}
       <p style="margin-top:22px"><a href="./">← Back to the homepage</a></p></main>`;
+    MockTools.bindCharts(app);
+    if (location.hash === "#results" && !draw.done) { draw.done = true; const r = $("#results"); if (r) r.scrollIntoView(); }
   }
 
   app.addEventListener("click", async (e) => {
     const t = e.target;
+    const pdf = t.closest("[data-pdf]"); if (pdf) { const x = RES.find((r) => r.mock_id === pdf.dataset.pdf); MockTools.printCard(cardOf(x), `${x.full_name} · ${x.title}`); return; }
+    const an = t.closest("[data-ans]"); if (an) { openAns = openAns === an.dataset.ans ? null : an.dataset.ans; draw(); return; }
     const o = t.closest("[data-open]"); if (o) { openForm = o.dataset.open; draw(); const i = $("#fn-" + openForm); if (i) i.focus(); return; }
     if (t.closest("[data-close]")) { openForm = null; draw(); return; }
     const bk = t.closest("[data-book]");

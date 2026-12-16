@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=21"></script>
+<script src="assets/js/theme.js?v=22"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mock exam · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=21">
+<link rel="stylesheet" href="assets/css/app.css?v=22">
 <style>
   html,body{height:100%}
   body.exam{overflow:hidden}
@@ -41,15 +41,34 @@
   .xwarn button{background:#fff;color:var(--bad);border:0;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer}
   .xmid{position:fixed;top:56px;left:0;right:0;bottom:0;overflow:auto}
   .xtone{display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .wmid{bottom:58px;display:block}
+  .wtask{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:100%}
+  .wtask[hidden]{display:none}
+  .wq{overflow:auto;padding:22px 26px;border-right:1px solid var(--line);background:var(--card)}
+  .wh{font-size:20px;font-weight:800;margin-bottom:4px}
+  .wmeta{color:var(--muted);margin:6px 0}
+  .wprompt{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:12px 0;background:var(--panel);font-size:16px;line-height:1.55}
+  .wprompt p{margin:6px 0}
+  .wpic img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .wa{display:flex;flex-direction:column;padding:16px 20px;gap:8px;min-height:0}
+  .wa textarea{flex:1;width:100%;resize:none;font-size:17px;line-height:1.6;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-family:inherit}
+  .wa textarea:focus{outline:2px solid var(--acc);outline-offset:1px}
+  .wcount{font-weight:700;color:var(--muted);text-align:right}
+  .wtabs{position:fixed;left:0;right:0;bottom:0;height:58px;display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--card);border-top:1px solid var(--line);z-index:5}
+  .wtabs button{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 16px;font-weight:800;font-size:15px;cursor:pointer;color:var(--ink)}
+  .wtabs button small{font-weight:600;color:var(--muted);margin-left:6px}
+  .wtabs button.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}.wtabs button.on small{color:inherit;opacity:.8}
+  .wnote{margin-left:auto;font-size:13px;color:var(--muted);text-align:right}
+  @media (max-width:860px){.wtask{grid-template-columns:1fr;grid-template-rows:auto 1fr}.wq{border-right:0;border-bottom:1px solid var(--line);max-height:45vh}}
   .ok-t{color:var(--ok);font-weight:700}
 </style>
 </head>
 <body>
 <div id="app"><div class="loading">Loading…</div></div>
-<script src="assets/js/config.js?v=21"></script>
+<script src="assets/js/config.js?v=22"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=21"></script>
-<script src="assets/js/mocktools.js?v=21"></script>
-<script src="assets/js/exam.js?v=21"></script>
+<script src="assets/js/auth.js?v=22"></script>
+<script src="assets/js/mocktools.js?v=22"></script>
+<script src="assets/js/exam.js?v=22"></script>
 </body>
 </html>
