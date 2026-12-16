@@ -7,7 +7,7 @@
   const main = $("#main");
   const SITE = location.origin + location.pathname.replace(/teacher\.html.*$/, "");
   const sb = RGN.sb;
-  let groups = [], students = [], assignments = [], liveUnits = [], tab = "groups", hwMode = "unit", picked = [];
+  let groups = [], students = [], assignments = [], liveUnits = [], tab = (new URLSearchParams(location.search).get("tab") || "groups"), hwMode = "unit", picked = [];
   const MAXB = 50 * 1048576;
 
   $("#logout").onclick = async () => { await RGN.signOut(); location.href = "login.html"; };
@@ -40,7 +40,7 @@
   const unitName = (n) => { const u = liveUnits.find((x) => x.no === n); return u ? `Unit ${n} · ${u.topic}` : `Unit ${n}`; };
 
   function tabsHtml() {
-    return `<div class="tabs"><button data-tab="groups" class="${tab === "groups" ? "on" : ""}">Groups &amp; students</button><button data-tab="hw" class="${tab === "hw" ? "on" : ""}">Homework</button><button data-tab="dash" class="${tab === "dash" ? "on" : ""}">Dashboard</button></div>`;
+    return `<div class="tabs"><button data-tab="groups" class="${tab === "groups" ? "on" : ""}">Groups &amp; students</button><button data-tab="hw" class="${tab === "hw" ? "on" : ""}">Homework</button><button data-tab="dash" class="${tab === "dash" ? "on" : ""}">Dashboard</button><button data-tab="mocks" class="${tab === "mocks" ? "on" : ""}">Mocks</button></div>`;
   }
 
   function renderHw() {
@@ -137,6 +137,7 @@
 
   function render() {
     if (tab === "hw") return renderHw();
+    if (tab === "mocks") return MocksAdmin.render(main, () => ({ groups, students, tabsHtml, esc }));
     if (tab === "dash") return Dash.render(main, () => ({ groups, students, assignments, liveUnits, unitName, tabsHtml, esc }), load);
     main.innerHTML = `
       <section class="shead"><div class="kick">Teacher area</div><h2>Groups and students</h2>

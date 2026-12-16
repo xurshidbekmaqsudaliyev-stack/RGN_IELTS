@@ -68,7 +68,7 @@
       const who = await window.RGN.me();
       if (!who.user || !who.role) { box.innerHTML = `<a class="mhome" href="login.html">→ Log in</a>`; return; }
       loggedIn = true; render();
-      box.innerHTML = `<div class="mwho">Signed in as <b></b></div>${who.role === "teacher" ? `<a class="mhome" href="teacher.html">✎ Teacher area</a>` : ""}<a class="mhome" href="#" data-logout>⎋ Log out</a>`;
+      box.innerHTML = `<div class="mwho">Signed in as <b></b></div>${who.role === "teacher" ? `<a class="mhome" href="teacher.html">✎ Teacher area</a><a class="mhome" href="teacher.html?tab=mocks">📝 Mocks</a>` : `<a class="mhome" href="mocks.html">📝 Sign up for a mock</a>`}<a class="mhome" href="#" data-logout>⎋ Log out</a>`;
       box.querySelector(".mwho b").textContent = who.name + (who.student ? " (" + who.student.username + ")" : "");
       box.querySelector("[data-logout]").onclick = async (e) => { e.preventDefault(); await window.RGN.signOut(); location.href = "./"; };
     } catch (e) { box.innerHTML = ""; }

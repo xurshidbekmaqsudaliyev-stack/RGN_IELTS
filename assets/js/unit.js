@@ -666,7 +666,7 @@
       <section class="hero"><div class="kick">Unit ${PAD}</div><h1>${U.topic}<span>.</span></h1>
         ${ALLOWED ? `<p>Band 6.0 → 7.0+ · your homework for this unit. Classwork is in your paper worksheet.</p>`
           : `<p>Band 6.0 → 7.0+ · work through the sections in order, or jump to your homework.</p>
-        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span>${WHO && WHO.role === "teacher" ? `<a class="chip" href="lesson.html?u=${U.no}&v=19" target="_blank" rel="noopener">Smartboard lesson ↗</a>` : ""}</div>`}</section>
+        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span>${WHO && WHO.role === "teacher" ? `<a class="chip" href="lesson.html?u=${U.no}&v=20" target="_blank" rel="noopener">Smartboard lesson ↗</a>` : ""}</div>`}</section>
       ${hwBanner}
       ${ALLOWED ? (() => { const p1 = shown().filter((s) => s.part === 1), p2 = shown().filter((s) => s.part === 2);
           return `${p1.length ? `<div class="part">Set as homework</div><div class="slist">${p1.map(card).join("")}</div>` : ""}<div class="part">Homework</div><div class="slist">${p2.map(card).join("")}</div>`; })()

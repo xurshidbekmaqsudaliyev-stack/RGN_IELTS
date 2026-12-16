@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#FFFFFF">
+<script src="assets/js/theme.js?v=20"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock exams · RGN_IELTS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css?v=20">
+<style>
+  .mcard{border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:var(--shadow);padding:16px;margin:14px 0}
+  .mcard.booked{border-color:var(--ok-line);box-shadow:0 0 0 2px var(--ok-soft)}
+  .mtop{display:flex;gap:14px;align-items:flex-start}
+  .mday{flex:none;width:60px;height:66px;border-radius:14px;background:var(--acc);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+  .mday b{font-size:26px}.mday span{font-size:12px;font-weight:800;text-transform:uppercase;margin-top:4px}
+  .mcard h3{margin:0 0 4px;font-size:18px}
+  .mmeta{font-size:14px;color:var(--muted)}
+  .mflow{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+  .mflow span{font-size:13px;font-weight:700;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+  .mnote{white-space:pre-wrap;font-size:14.5px;background:var(--panel);border-radius:12px;padding:10px 12px;margin:12px 0 0}
+  .mbook{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .mbook label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+  .mok{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .mok b{color:var(--ok)}
+  .mrules{font-size:13.5px;color:var(--muted);margin:10px 0 0}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--on-ink);padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:50}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading">Loading…</div></div>
+<script src="assets/js/config.js?v=20"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="assets/js/auth.js?v=20"></script>
+<script src="assets/js/hw.js?v=20"></script>
+<script src="assets/js/mocks.js?v=20"></script>
+<script src="assets/js/menu.js?v=20"></script>
+</body>
+</html>
