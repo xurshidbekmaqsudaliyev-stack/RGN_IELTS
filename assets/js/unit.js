@@ -205,6 +205,7 @@
         }
       }
     });
+    if (exId === "5") showEvidence(res);
     const pslot = $(".para + .slot", el);
     if (pslot) pslot.innerHTML = inline.length ? `<div class="fb bad">Corrections: ${inline.join(" · ")}</div>` : "";
     const sc = $(".score", el), msg = $(".msg", el);
@@ -254,6 +255,7 @@
     $$(".gap", el).forEach((g) => g.classList.remove("ok", "bad"));
     $$(".opt", el).forEach((b) => b.classList.remove("right", "wrong"));
     $$(".slot", el).forEach((s) => (s.innerHTML = ""));
+    if (ex.id === "5") $$("#rxLeft mark.ev").forEach(unwrap);
     const btn = $("[data-act]", el);
     btn.dataset.act = "check"; btn.dataset.warned = ""; btn.textContent = ex.kind === "open" ? "Show model answers" : "Check answers";
     $(".score", el).hidden = true; $(".msg", el).textContent = "";
@@ -378,12 +380,150 @@
   }
 
   function readingHtml(R) {
-    const paras = R.paras.map((p, i) => `<p>${R.labelled ? `<span class="pl">${LET[i]}</span>` : ""}${p}</p>`).join("");
-    return `<div class="rtabs"><button class="on" data-tab="p">Passage</button><button data-tab="q">Questions</button></div>
-      <div data-pane="p"><div class="passage"><h3>${R.title}</h3>${R.subtitle ? `<div class="psub">${R.subtitle}</div>` : ""}${paras}</div>
-        <div class="actions"><button class="btn" data-tab="q">Go to the questions →</button></div></div>
-      <div data-pane="q" hidden><div class="ex" id="ex-5" data-ex="5">${readingQuestions(R)}
-        <div class="actions"><button class="btn" data-act="check">Check answers</button><span class="score" hidden></span><span class="msg"></span></div></div></div>`;
+    const paras = R.paras.map((p, i) => `<p data-para="${i + 1}">${R.labelled ? `<span class="pl">${LET[i]}</span>` : ""}${p}</p>`).join("");
+    const nums = []; R.groups.forEach((g) => { for (let n = g.start; n <= g.end; n++) nums.push(n); });
+    return `<div class="rx" id="rx">
+      <div class="rx-head"><div class="rx-t"><b>Reading Passage ${R.no}</b><span>Questions ${nums[0]}–${nums[nums.length - 1]} · about 20 minutes</span></div>
+        <button class="rx-timer" id="rxTimer" title="Pause or resume the timer">20:00</button></div>
+      <div class="rx-main" id="rxMain">
+        <div class="rx-pane rx-left" id="rxLeft"><div class="passage"><h3>${R.title}</h3>${R.subtitle ? `<div class="psub">${R.subtitle}</div>` : ""}${paras}</div>
+          <p class="rx-hint">Tip: select any words in the passage to highlight them.</p></div>
+        <div class="rx-split" id="rxSplit" role="separator" aria-label="Drag to resize"><span></span></div>
+        <div class="rx-pane rx-right" id="rxRight"><div class="ex rx-ex" id="ex-5" data-ex="5">
+          <div class="actions rx-res"><button class="btn" data-act="check" hidden>Check answers</button><span class="score" hidden></span><span class="msg"></span></div>
+          ${readingQuestions(R)}</div></div>
+      </div>
+      <div class="rx-foot"><div class="rx-track" id="rxTrack">${nums.map((n) => `<button class="nb" data-q="${n}">${n}</button>`).join("")}</div>
+        <span class="rx-sum" id="rxSum"></span><button class="btn rx-check" id="rxCheck">✓ Check answers</button></div>
+      <div class="hlpop" id="hlpop" hidden><button data-hl="y" class="hy" aria-label="Yellow"></button><button data-hl="g" class="hg" aria-label="Green"></button><button data-hl="b" class="hb" aria-label="Blue"></button><button data-hl="x" class="hx" aria-label="Remove highlight">✕</button></div>
+    </div>`;
+  }
+
+  /* ---------- exam-style reading screen ---------- */
+  let rxTimer = null;
+  function mountReading(R) {
+    document.body.classList.add("rx-on");
+    const ex = $("#ex-5"), left = $("#rxLeft"), right = $("#rxRight"), main = $("#rxMain");
+    // question tracker
+    const answered = () => {
+      const r = collect(ex); let c = 0;
+      $$("#rxTrack .nb").forEach((b) => { const on = !!String(r[b.dataset.q] || "").trim(); b.classList.toggle("ans", on); c += on; });
+      $("#rxSum").textContent = `${c} of ${$$("#rxTrack .nb").length} answered`;
+    };
+    ex.addEventListener("input", answered); ex.addEventListener("change", answered); ex.addEventListener("click", () => setTimeout(answered, 0));
+    answered();
+    $("#rxTrack").addEventListener("click", (e) => {
+      const b = e.target.closest(".nb"); if (!b) return;
+      const t = $(`.it[data-item="${b.dataset.q}"]`, ex) || $(`[data-i="${b.dataset.q}"]`, ex);
+      if (t) { t.scrollIntoView({ block: "center", behavior: "smooth" }); const f = t.matches("input,select") ? t : $("input,select", t); if (f) f.focus({ preventScroll: true }); }
+      $$("#rxTrack .nb").forEach((x) => x.classList.toggle("cur", x === b));
+    });
+    ex.addEventListener("focusin", (e) => {
+      const it = e.target.closest("[data-item]"); const q = it ? it.dataset.item : e.target.dataset && e.target.dataset.i;
+      $$("#rxTrack .nb").forEach((x) => x.classList.toggle("cur", x.dataset.q === q));
+    });
+    // check button in the footer
+    const inner = $("[data-act]", ex);
+    $("#rxCheck").addEventListener("click", () => { inner.click(); right.scrollTo({ top: 0, behavior: "smooth" }); });
+    new MutationObserver(() => { $("#rxCheck").textContent = inner.dataset.act === "retry" ? "↺ Try again" : "✓ Check answers"; }).observe(inner, { attributes: true });
+    $("#rxCheck").textContent = inner.dataset.act === "retry" ? "↺ Try again" : "✓ Check answers";
+    // resizable split
+    const split = $("#rxSplit");
+    split.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); split.setPointerCapture(e.pointerId);
+      const vertical = getComputedStyle(main).flexDirection === "column";
+      const rect = main.getBoundingClientRect();
+      const move = (ev) => {
+        const f = vertical ? (ev.clientY - rect.top) / rect.height : (ev.clientX - rect.left) / rect.width;
+        left.style.flex = `0 0 ${Math.min(80, Math.max(20, f * 100))}%`;
+      };
+      const up = () => { split.removeEventListener("pointermove", move); split.removeEventListener("pointerup", up); };
+      split.addEventListener("pointermove", move); split.addEventListener("pointerup", up);
+    });
+    // timer: 20 minutes, tap to pause
+    let left20 = 20 * 60, running = true;
+    const tEl = $("#rxTimer");
+    const show = () => { tEl.textContent = (left20 <= 0 ? "Time is up" : `${Math.floor(left20 / 60)}:${String(left20 % 60).padStart(2, "0")}`) + (running || left20 <= 0 ? "" : " ⏸"); tEl.classList.toggle("low", left20 <= 120); };
+    clearInterval(rxTimer);
+    rxTimer = setInterval(() => { if (running && left20 > 0) { left20--; show(); } }, 1000);
+    tEl.addEventListener("click", () => { running = !running; show(); });
+    show();
+    // highlighter
+    setupHighlighter(left);
+    if (S.res["5"]) showEvidence(S.res["5"]);
+  }
+
+  function setupHighlighter(root) {
+    const pop = $("#hlpop"); let range = null, active = null;
+    const hide = () => { pop.hidden = true; range = null; active = null; };
+    const place = (r) => {
+      const b = r.getBoundingClientRect(); pop.hidden = false;
+      const w = pop.offsetWidth;
+      pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, b.left + b.width / 2 - w / 2)) + "px";
+      pop.style.top = Math.max(60, b.top - 48) + "px";
+    };
+    const onSel = () => setTimeout(() => {
+      const sel = getSelection();
+      if (!sel || sel.isCollapsed || !sel.toString().trim() || !root.contains(sel.anchorNode)) return;
+      range = sel.getRangeAt(0).cloneRange(); active = null; place(range);
+    }, 10);
+    root.addEventListener("mouseup", onSel); root.addEventListener("touchend", onSel);
+    document.addEventListener("selectionchange", () => { const sel = getSelection(); if (sel && !sel.isCollapsed && root.contains(sel.anchorNode)) { range = sel.getRangeAt(0).cloneRange(); place(range); } });
+    root.addEventListener("click", (e) => { const m = e.target.closest("mark.uh"); if (m) { active = m; range = null; const r = document.createRange(); r.selectNode(m); place(r); } });
+    root.addEventListener("scroll", hide);
+    document.addEventListener("pointerdown", (e) => { if (!pop.contains(e.target) && !e.target.closest("mark.uh")) setTimeout(() => { if (!getSelection().toString()) hide(); }, 0); });
+    pop.addEventListener("pointerdown", (e) => e.preventDefault());
+    pop.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-hl]"); if (!b) return;
+      if (b.dataset.hl === "x") { if (active) unwrap(active); hide(); return; }
+      if (active) { active.className = "uh " + b.dataset.hl; hide(); return; }
+      if (range) wrapRange(range, "uh " + b.dataset.hl);
+      getSelection().removeAllRanges(); hide();
+    });
+  }
+  function wrapRange(r, cls) {
+    const m = document.createElement("mark"); m.className = cls;
+    try { r.surroundContents(m); } catch (e) { m.appendChild(r.extractContents()); r.insertNode(m); }
+    return m;
+  }
+  function unwrap(m) { const p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); p.removeChild(m); p.normalize(); }
+
+  /* find text inside an element (across tags) and wrap it */
+  function markText(el, needle, cls) {
+    const nq = (t) => t.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").toLowerCase();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const nodes = []; let all = "", n;
+    while ((n = walker.nextNode())) { if (n.parentElement.closest(".pl")) continue; nodes.push([n, all.length]); all += n.nodeValue; }
+    const i = nq(all).indexOf(nq(needle).trim());
+    if (i < 0 || !needle.trim()) return null;
+    const j = i + needle.trim().length;
+    const at = (pos) => { for (let k = nodes.length - 1; k >= 0; k--) if (nodes[k][1] <= pos) return [nodes[k][0], pos - nodes[k][1]]; };
+    const r = document.createRange(); const [sn, so] = at(i), [en, eo] = at(j - 1);
+    r.setStart(sn, so); r.setEnd(en, eo + 1);
+    return wrapRange(r, cls);
+  }
+
+  function showEvidence(res) {
+    const left = $("#rxLeft"); if (!left) return;
+    $$("mark.ev", left).forEach(unwrap);
+    const paras = $$(".passage p[data-para]", left);
+    Object.entries(res.items || {}).forEach(([k, r]) => {
+      const note = r.note || "";
+      const pm = note.match(/Para(?:graph)?s?\s*(\d+|[A-Z])\b/);
+      let scope = paras;
+      if (pm) { const idx = /\d/.test(pm[1]) ? +pm[1] - 1 : LET.indexOf(pm[1]); if (paras[idx]) scope = [paras[idx]]; }
+      const q = note.match(/[‘“]([\s\S]{8,}?)[’”](?=[\s.,;:)]|$)/) || note.match(/'([^']{8,}?)'(?=[\s.,;:)]|$)/);
+      const pieces = q ? q[1].split(/\s*(?:…|\.\.\.)\s*/).sort((a, b) => b.length - a.length) : [];
+      if (!pieces.length && r.show && r.show.length > 1) pieces.push(r.show);
+      const cls = "ev " + (r.ok ? "ok" : "bad");
+      for (const piece of pieces) {
+        let m = null;
+        for (const p of scope) { m = markText(p, piece.replace(/[.,;:]+$/, ""), cls); if (m) break; }
+        if (m) { m.dataset.q = k; break; }
+      }
+      const li = $(`#ex-5 .it[data-item="${k}"] .slot`);
+      if (li && $(`mark.ev[data-q="${k}"]`, left)) li.insertAdjacentHTML("beforeend", `<button type="button" class="evlink" data-ev="${k}">Show in passage ›</button>`);
+    });
   }
 
   function essayHtml(E) {
@@ -432,6 +572,7 @@
   }
 
   function overview() {
+    document.body.classList.remove("rx-on"); clearInterval(rxTimer);
     document.title = `Unit ${U.no} · ${U.topic} · RGN_IELTS`;
     const nw = U.sections[0].vocab.reduce((a, g) => a + g.items.length, 0);
     const nc = U.sections[1].chunks.reduce((a, g) => a + g.items.length, 0);
@@ -470,13 +611,15 @@
     }
     const nav = `<nav class="snav">${prev ? `<a href="#s=${prev.id}">← Previous<b>${prev.title}</b></a>` : `<a href="#">← Back<b>All sections</b></a>`}
       ${next ? `<a class="next" href="#s=${next.id}">Next →<b>${next.title}</b></a>` : `<a class="next" href="#">Finish →<b>All sections</b></a>`}</nav>`;
-    app.innerHTML = topBar("#", `Unit ${U.no} · ${U.topic}`, `${String(s.num).padStart(2, "0")} · ${s.title}`) +
+    if (s.reading) {
+      app.innerHTML = topBar("#", `Unit ${U.no} · ${U.topic}`, `${String(s.num).padStart(2, "0")} · ${s.title}`) + `<main class="rx-wrap">${body}</main>`;
+    } else app.innerHTML = topBar("#", `Unit ${U.no} · ${U.topic}`, `${String(s.num).padStart(2, "0")} · ${s.title}`) +
       `<main class="wrap"><section class="shead"><div class="kick">${s.part === 1 ? "Part 1 · Classwork" : "Part 2 · Homework"} · ${String(s.num).padStart(2, "0")}</div><h2>${s.title}</h2><p>${s.sub}</p></section>${body}${nav}
       <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS</div></main>`;
     window.scrollTo(0, 0);
 
     (s.exercises || []).forEach((ex) => mountExercise($("#ex-" + ex.id), ex));
-    if (s.reading) mountExercise($("#ex-5"), { id: "5", kind: "reading" });
+    if (s.reading) { mountExercise($("#ex-5"), { id: "5", kind: "reading" }); mountReading(s.reading); } else { document.body.classList.remove("rx-on"); clearInterval(rxTimer); }
     bindSectionExtras(s);
     updateProgress();
   }
@@ -495,6 +638,8 @@
       const m = e.target.closest("[data-model]");
       if (m) { const box = m.closest(".spk").querySelector(".model"); box.hidden = !box.hidden; m.textContent = box.hidden ? "Show model answer" : "Hide model answer"; }
       const t = e.target.closest("[data-timer]"); if (t) timer(t);
+      const ev = e.target.closest("[data-ev]");
+      if (ev) { const m = $(`#rxLeft mark.ev[data-q="${ev.dataset.ev}"]`); if (m) { m.scrollIntoView({ block: "center", behavior: "smooth" }); m.classList.remove("flash"); void m.offsetWidth; m.classList.add("flash"); } }
       const g = e.target.closest("[data-guide]");
       if (g) modelBox(g, "3", (r) => { const x = r.items.guide; return x ? `<table class="rtable">${x.extra.rows.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join("")}</table>` : ""; }, "Planning guide");
       const t1 = e.target.closest("[data-t1model]");
