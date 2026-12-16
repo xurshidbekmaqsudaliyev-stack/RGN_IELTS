@@ -52,7 +52,7 @@
       const ex = a.kind === "extra";
       return `<div class="gcard"><div class="row"><h3 style="font-size:18px">${ex ? "📎 " + esc(a.title) : esc(unitName(a.unit))}</h3><span class="chip">${esc(g ? g.name : "")}</span>
           <span class="chip ${past ? "" : "fill"}">${past ? "Closed" : "Due"} ${HW.fmtDue(a.due_at)}</span>${a.allow_late ? "" : `<span class="chip">No late work</span>`}
-          <span style="margin-left:auto;display:flex;gap:6px">${ex ? `<a class="small-btn" href="extra.html?hw=${a.id}" style="text-decoration:none">Preview</a>` : ""}<button class="small-btn danger" data-hwdel="${a.id}">Delete</button></span></div>
+          <span style="margin-left:auto;display:flex;gap:6px">${ex ? `<a class="small-btn" href="extra.html?hw=${a.id}" style="text-decoration:none">Open · edit</a>` : ""}<button class="small-btn danger" data-hwdel="${a.id}">Delete</button></span></div>
         <div class="chips" style="margin:10px 0 0">${ex ? (a.files || []).map((f) => `<span class="chip">${(HW.FILE[f.type] || HW.FILE.other).icon} ${esc(HW.pretty(f))}</span>`).join("") : a.sections.map((x) => `<span class="chip">${esc(HW.short[x] || x)}</span>`).join("")}</div>
         ${ex && a.note ? `<p class="msg" style="margin:8px 0 0;white-space:pre-wrap">${esc(a.note)}</p>` : ""}</div>`;
     };

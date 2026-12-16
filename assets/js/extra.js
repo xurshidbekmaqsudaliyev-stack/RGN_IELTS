@@ -69,12 +69,12 @@
       if (f.type === "image" && u) extra = `<img src="${u}" alt="${esc(f.name)}">`;
       const sub = f.req ? `${T.label} · ${HW.fmtSize(f.size || 0)}` : `Audio for the listening test. It also plays at the top of the test page.`;
       return `<div class="fitem"><span class="ic">${T.icon}</span><div style="flex:1;min-width:180px"><div class="t">${esc(HW.pretty(f))}</div><div class="s">${sub}</div></div>
-        <div class="go">${done(f)}${go}</div>${extra ? `<div style="flex-basis:100%">${extra}</div>` : ""}</div>`;
+        <div class="go">${done(f)}${go}${isStudent() ? "" : `<button class="small-btn danger" data-rmfile="${esc(f.key)}">Remove</button>`}</div>${extra ? `<div style="flex-basis:100%">${extra}</div>` : ""}</div>`;
     };
     app.innerHTML = `<header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the menu"><span></span><span></span><span></span></button>
         <div class="ttl">${esc(A.title || "Extra homework")}<small>Extra homework</small></div></div></header>
       <main class="wrap">
-        ${isStudent() ? "" : `<div class="tip" style="margin-top:16px"><b>Teacher preview.</b> This is what your students see. Nothing is recorded while you use it. <a href="teacher.html">Back to the teacher area</a></div>`}
+        ${isStudent() ? "" : `<div class="tip" style="margin-top:16px"><b>Teacher view.</b> This is what your students see. Nothing is recorded while you use it. <a href="teacher.html">Back to the teacher area</a></div>${editPanel()}`}
         <div class="hwbanner ${st.code}"><div><b>Homework</b> · due ${HW.fmtDue(A.due_at)}${A.allow_late ? "" : " · no late work"}</div><div class="hwst">${isStudent() ? st.label : ""}</div></div>
         ${A.note ? `<div class="note">${esc(A.note)}</div>` : ""}
         ${files.some((f) => f.type === "html") ? `<p class="msg">Interactive tests work best on a laptop or computer. Your first score is the one your teacher sees; you can try again for practice.</p>` : ""}
@@ -144,6 +144,125 @@ window.addEventListener("load",function(){var m=find();base=m?m.join("/"):null;n
       frame.srcdoc = `<p style="font:16px sans-serif;padding:30px">Could not open this test: ${esc(err.message || err)}</p>`;
     }
   }
+
+  /* ---------- teacher: edit details, add or remove files, delete ---------- */
+  const MAXB = 50 * 1048576;
+  let picked = [];
+  const two = (n) => String(n).padStart(2, "0");
+  const safeName = (n) => n.normalize("NFKD").replace(/[^\w.\-]+/g, "_").replace(/_+/g, "_").slice(-80);
+  function editPanel() {
+    const d = new Date(A.due_at), date = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+    return `<div class="tedit">
+      <div class="tbar"><b>Manage this homework</b><span class="sp"></span>
+        <button class="small-btn" data-tedit="details">✎ Edit details</button><button class="small-btn" data-tedit="add">＋ Add files</button><button class="small-btn danger" data-tedit="delete">🗑 Delete homework</button></div>
+      <div class="tpanel" id="tp-details" hidden>
+        <label>Title</label><input class="line" id="e-title" value="${esc(A.title || "")}">
+        <label>Instructions for students</label><textarea id="e-note" rows="3">${esc(A.note || "")}</textarea>
+        <div class="tgrid"><div><label>Deadline date</label><input class="line" type="date" id="e-date" value="${date}"></div>
+          <div><label>Time</label><input class="line" type="time" id="e-time" value="${time}"></div></div>
+        <label class="chk"><input type="checkbox" id="e-late"${A.allow_late ? " checked" : ""}> Accept late work</label>
+        <div class="actions"><button class="btn" data-tsave="details">Save changes</button><button class="btn ghost" data-tedit="close">Cancel</button><span class="msg" id="e-msg"></span></div>
+      </div>
+      <div class="tpanel" id="tp-add" hidden>
+        <div class="drop" id="e-drop"><b>Choose files</b> or drop them here<br><span class="msg">HTML tests, audio, PDF, Word, pictures · up to 50 MB each</span>
+          <input type="file" id="e-files" multiple accept=".html,.htm,.mp3,.m4a,.wav,.ogg,.aac,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.txt,.rtf,.png,.jpg,.jpeg,.gif,.webp"></div>
+        <div id="e-picked"></div>
+        <div class="actions"><button class="btn" data-tsave="add">Upload and add</button><button class="btn ghost" data-tedit="close">Cancel</button><span class="msg" id="a-msg"></span></div>
+      </div></div>`;
+  }
+  function pickedHtml() {
+    return picked.map((f, i) => { const T = HW.FILE[HW.fileType(f.name, f.type)];
+      return `<div class="prow">${T.icon} <b>${esc(f.name)}</b> <span class="msg">${T.label} · ${HW.fmtSize(f.size)}${f.size > MAXB ? ' · <b style="color:var(--bad)">too big (max 50 MB)</b>' : ""}</span>
+        <button class="small-btn danger" data-unpick="${i}">✕</button></div>`; }).join("");
+  }
+  /* keep each file's key stable, so scores already recorded still belong to the right file */
+  function restamp(files) {
+    let max = files.reduce((m, f) => (f.key ? Math.max(m, parseInt(f.key.split(":")[1], 10)) : m), -1);
+    files.forEach((f) => { if (!f.key) f.key = "f:" + ++max; });
+    const hasHtml = files.some((f) => f.type === "html");
+    files.forEach((f) => (f.req = !(hasHtml && f.type === "audio")));
+    return files.filter((f) => f.req).map((f) => f.key);
+  }
+  async function saveFiles(files) {
+    const reqs = restamp(files);
+    const { error } = await RGN.sb.from("assignments").update({ files, reqs }).eq("id", A.id);
+    if (error) throw new Error(error.message);
+    A.files = files; A.reqs = reqs;
+  }
+  async function reload() {
+    const { data } = await RGN.sb.from("assignments").select("*").eq("id", A.id).maybeSingle();
+    if (data) A = data;
+    await renderList();
+  }
+  function openPanel(name) {
+    ["details", "add"].forEach((n) => { const el = $("#tp-" + n); if (el) el.hidden = n !== name; });
+  }
+  app.addEventListener("change", (e) => { if (e.target.id === "e-files") { addPicked(Array.from(e.target.files)); e.target.value = ""; } });
+  app.addEventListener("dragover", (e) => { const d = e.target.closest("#e-drop"); if (d) { e.preventDefault(); d.classList.add("over"); } });
+  app.addEventListener("dragleave", (e) => { const d = e.target.closest("#e-drop"); if (d) d.classList.remove("over"); });
+  app.addEventListener("drop", (e) => { const d = e.target.closest("#e-drop"); if (d) { e.preventDefault(); d.classList.remove("over"); addPicked(Array.from(e.dataTransfer.files)); } });
+  function addPicked(list) { for (const f of list) if (!picked.some((p) => p.name === f.name && p.size === f.size)) picked.push(f); $("#e-picked").innerHTML = pickedHtml(); }
+
+  app.addEventListener("click", async (e) => {
+    if (isStudent()) return;
+    const t = e.target;
+    const ed = t.closest("[data-tedit]");
+    if (ed) {
+      const v = ed.dataset.tedit;
+      if (v === "close") { openPanel(null); picked = []; return; }
+      if (v === "details" || v === "add") { openPanel(v); return; }
+      if (v === "delete") {
+        if (!confirm(`Delete “${A.title || "this homework"}” for good?\n\nIts files will be deleted and students' scores for it will no longer count. This cannot be undone.`)) return;
+        ed.disabled = true;
+        const { error } = await RGN.sb.from("assignments").delete().eq("id", A.id);
+        if (error) { ed.disabled = false; alert("Could not delete: " + error.message); return; }
+        if ((A.files || []).length) await RGN.sb.storage.from(BUCKET).remove(A.files.map((f) => f.path));
+        location.href = "teacher.html"; return;
+      }
+    }
+    const up = t.closest("[data-unpick]"); if (up) { picked.splice(+up.dataset.unpick, 1); $("#e-picked").innerHTML = pickedHtml(); return; }
+    const sv = t.closest("[data-tsave]");
+    if (sv && sv.dataset.tsave === "details") {
+      const m = $("#e-msg"), title = $("#e-title").value.trim(), d = $("#e-date").value, tm = $("#e-time").value || "23:59", due = new Date(`${d}T${tm}:00`);
+      if (!title) { m.className = "msg err"; m.textContent = "Give the homework a title."; return; }
+      if (!d || isNaN(due)) { m.className = "msg err"; m.textContent = "Check the deadline date and time."; return; }
+      sv.disabled = true; m.className = "msg"; m.textContent = "Saving…";
+      const { error } = await RGN.sb.from("assignments").update({ title, note: $("#e-note").value.trim(), due_at: due.toISOString(), allow_late: $("#e-late").checked }).eq("id", A.id);
+      if (error) { sv.disabled = false; m.className = "msg err"; m.textContent = error.message; return; }
+      toast("Saved ✓"); await reload(); return;
+    }
+    if (sv && sv.dataset.tsave === "add") {
+      const m = $("#a-msg");
+      if (!picked.length) { m.className = "msg err"; m.textContent = "Choose at least one file."; return; }
+      if (picked.some((f) => f.size > MAXB)) { m.className = "msg err"; m.textContent = "One of the files is bigger than 50 MB."; return; }
+      sv.disabled = true;
+      const files = (A.files || []).map((f) => Object.assign({}, f)), done = [];
+      let next = files.reduce((mx, f) => Math.max(mx, parseInt((f.key || "f:-1").split(":")[1], 10)), -1);
+      try {
+        for (let i = 0; i < picked.length; i++) {
+          const f = picked[i], k = ++next, type = HW.fileType(f.name, f.type), path = `${A.group_id}/${A.id}/${k}-${safeName(f.name)}`;
+          m.className = "msg"; m.textContent = `Uploading ${i + 1} of ${picked.length}: ${f.name}…`;
+          const { error } = await RGN.sb.storage.from(BUCKET).upload(path, f, { contentType: f.type || (type === "html" ? "text/html" : "application/octet-stream"), upsert: false });
+          if (error) throw new Error(`${f.name}: ${error.message}`);
+          done.push(path); files.push({ path, name: f.name, type, size: f.size, key: "f:" + k });
+        }
+        await saveFiles(files);
+      } catch (err) {
+        if (done.length) await RGN.sb.storage.from(BUCKET).remove(done);
+        sv.disabled = false; m.className = "msg err"; m.textContent = "Not added: " + err.message; return;
+      }
+      picked = []; toast("Files added ✓"); await reload(); return;
+    }
+    const rm = t.closest("[data-rmfile]");
+    if (rm) {
+      const f = (A.files || []).find((x) => x.key === rm.dataset.rmfile); if (!f) return;
+      if (!confirm(`Remove “${HW.pretty(f)}” from this homework?\n\nStudents will no longer see it, and any scores for it will stop counting.`)) return;
+      rm.disabled = true;
+      try { await saveFiles((A.files || []).filter((x) => x.key !== f.key).map((x) => Object.assign({}, x))); await RGN.sb.storage.from(BUCKET).remove([f.path]); }
+      catch (err) { rm.disabled = false; alert("Could not remove: " + err.message); return; }
+      toast("Removed ✓"); await reload(); return;
+    }
+  });
 
   app.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-done]");

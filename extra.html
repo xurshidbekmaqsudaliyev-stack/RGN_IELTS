@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=18"></script>
+<script src="assets/js/theme.js?v=19"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Homework · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=18">
+<link rel="stylesheet" href="assets/css/app.css?v=19">
 <style>
   body.viewer{height:100vh;display:flex;flex-direction:column;overflow:hidden}
   .vbar{display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--card);flex:none;flex-wrap:wrap;min-height:52px}
@@ -22,16 +22,29 @@
   .vbar .vbtn{border:1px solid var(--line2);background:var(--card);border-radius:9px;padding:7px 12px;font-weight:700;font-size:13px;white-space:nowrap}
   .vbar .vbtn.pri{background:var(--ok);border-color:var(--ok);color:#fff}
   #frame{flex:1;width:100%;border:0;background:#FFFFFF}
+  .tedit{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px 14px;margin:14px 0 4px;box-shadow:var(--shadow)}
+  .tedit .tbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tedit .tbar .sp{flex:1}
+  .tedit label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:12px 0 5px}
+  .tedit label.chk{display:flex;align-items:center;gap:8px;font-size:14.5px;color:var(--ink);font-weight:600}
+  .tedit .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tedit textarea{width:100%}
+  .tpanel{border-top:1px solid var(--line);margin-top:12px;padding-top:2px}
+  .small-btn{border:1px solid var(--line2);background:var(--card);border-radius:8px;padding:6px 11px;font-size:13px;font-weight:700;color:var(--ink)}
+  .small-btn.danger{color:var(--bad);border-color:var(--bad-line)}
+  .drop{position:relative;border:2px dashed var(--line2);border-radius:14px;padding:20px;text-align:center;background:var(--panel);margin-top:12px}
+  .drop.over{border-color:var(--acc);background:var(--acc-soft)}
+  .drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+  .prow{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}.prow .small-btn{margin-left:auto}
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--on-ink);padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 </style>
 </head>
 <body>
 <div id="app"><div class="loading">Loading…</div></div>
-<script src="assets/js/config.js?v=18"></script>
+<script src="assets/js/config.js?v=19"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=18"></script>
-<script src="assets/js/hw.js?v=18"></script>
-<script src="assets/js/extra.js?v=18"></script>
-<script src="assets/js/menu.js?v=18"></script>
+<script src="assets/js/auth.js?v=19"></script>
+<script src="assets/js/hw.js?v=19"></script>
+<script src="assets/js/extra.js?v=19"></script>
+<script src="assets/js/menu.js?v=19"></script>
 </body>
 </html>
