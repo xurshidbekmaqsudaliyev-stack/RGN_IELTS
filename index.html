@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
+<header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
 <main class="wrap">
   <section class="hero"><div class="kick">Band 6.0 → 7.0+</div><h1>IELTS Lexical Resource<span>.</span></h1>
     <p>21 topic units with vocabulary, language chunks, reading, writing and speaking practice. Your answers are checked instantly.</p></section>
@@ -36,5 +36,6 @@ fetch("data/units/index.json").then(r => r.json()).then(d => {
   }).join("");
 });
 </script>
+<script src="assets/js/menu.js"></script>
 </body>
 </html>

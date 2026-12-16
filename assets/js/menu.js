@@ -1,0 +1,53 @@
+/* RGN_IELTS · slide-out unit menu (top-left ☰ button) */
+(function () {
+  "use strict";
+  const LET = (n) => String(n).padStart(2, "0");
+  let data = null, open = false;
+
+  const drawer = document.createElement("div");
+  drawer.innerHTML = `<div class="mshade" hidden></div>
+    <nav class="mdrawer" aria-label="Units" aria-hidden="true">
+      <div class="mhead"><a href="./" class="mbrand">RGN_IELTS<small>IELTS Lexical Resource</small></a>
+        <button class="mclose" aria-label="Close menu">✕</button></div>
+      <a class="mhome" href="./">⌂ Home</a>
+      <div class="mpart">Units</div><div class="mlist">Loading…</div></nav>`;
+  document.body.appendChild(drawer);
+  const shade = drawer.querySelector(".mshade"), nav = drawer.querySelector(".mdrawer"), list = drawer.querySelector(".mlist");
+
+  function current() {
+    if (!/unit\.html/.test(location.pathname)) return 0;
+    return parseInt(new URLSearchParams(location.search).get("u") || "1", 10) || 1;
+  }
+
+  function render() {
+    if (!data) return;
+    const cur = current();
+    list.innerHTML = data.units.map((u) => {
+      const live = data.live.includes(u.no), on = u.no === cur;
+      return `<a class="mitem${on ? " on" : ""}${live ? "" : " off"}" href="${live ? "unit.html?u=" + u.no : "#"}"${live ? "" : ' aria-disabled="true" tabindex="-1"'}>
+        <span class="mnum" style="background:${live ? u.acc : "#C9CED6"}">${LET(u.no)}</span>
+        <span class="mt">${u.topic}<small>${live ? (on ? "You are here" : "Open") : "Coming soon"}</small></span></a>`;
+    }).join("");
+  }
+
+  function setOpen(v) {
+    open = v;
+    shade.hidden = !v;
+    nav.classList.toggle("on", v);
+    nav.setAttribute("aria-hidden", String(!v));
+    document.body.style.overflow = v ? "hidden" : "";
+    if (v) { render(); const on = list.querySelector(".on"); if (on) on.scrollIntoView({ block: "center" }); }
+  }
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-menu]")) { e.preventDefault(); setOpen(!open); return; }
+    if (e.target === shade || e.target.closest(".mclose")) setOpen(false);
+    const a = e.target.closest(".mitem");
+    if (a && !a.classList.contains("off")) setOpen(false);
+    if (a && a.classList.contains("off")) e.preventDefault();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && open) setOpen(false); });
+  window.addEventListener("popstate", () => open && setOpen(false));
+
+  fetch("data/units/index.json").then((r) => r.json()).then((d) => { data = d; render(); }).catch(() => (list.textContent = "Could not load the units."));
+})();

@@ -426,7 +426,7 @@
   }
 
   function topBar(back, title, sub) {
-    return `<header class="top"><div class="wrap"><a class="back" href="${back}" aria-label="Back">←</a>
+    return `<header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button>${back ? `<a class="back" href="${back}" aria-label="Back">←</a>` : ""}
       <div class="ttl">${title}<small>${sub}</small></div>
       <div class="prog"><span id="ptxt"></span><div class="bar"><i id="pbar"></i></div></div></div></header>`;
   }
@@ -440,7 +440,7 @@
       const st = ex.length ? (d === ex.length ? `<span class="st done">✓ Done</span>` : `<span class="st">${d} / ${ex.length}</span>`) : "";
       return `<a class="scard" href="#s=${s.id}"><span class="num">${String(s.num).padStart(2, "0")}</span><div><div class="t">${s.title}</div><div class="s">${s.sub}</div></div>${st}</a>`;
     };
-    app.innerHTML = topBar("./", `Unit ${U.no} · ${U.topic}`, "IELTS Academic · Lexical Resource") + `<main class="wrap">
+    app.innerHTML = topBar("", `Unit ${U.no} · ${U.topic}`, "IELTS Academic · Lexical Resource") + `<main class="wrap">
       <section class="hero"><div class="kick">Unit ${PAD}</div><h1>${U.topic}<span>.</span></h1>
         <p>Band 6.0 → 7.0+ · work through the sections in order, or jump to your homework.</p>
         <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span></div></section>
