@@ -59,7 +59,7 @@
       <div class="part">Units</div>
       <div class="ugrid">${IDX.units.map((u) => { const on = IDX.live.includes(u.no); return `<div class="ucard${on ? "" : " off"}">
         <span class="num" style="background:${u.acc}">${String(u.no).padStart(2, "0")}</span><div><div class="t">${u.topic}</div>
-        ${on ? `<div class="ulinks"><a href="unit.html?u=${u.no}">Student page</a><a href="lesson.html?u=${u.no}&v=10">Smartboard lesson</a></div>` : `<div class="s">Coming soon</div>`}</div></div>`; }).join("")}</div>${foot}`;
+        ${on ? `<div class="ulinks"><a href="unit.html?u=${u.no}">Student page</a><a href="lesson.html?u=${u.no}&v=12">Smartboard lesson</a></div>` : `<div class="s">Coming soon</div>`}</div></div>`; }).join("")}</div>${foot}`;
     return;
   }
 

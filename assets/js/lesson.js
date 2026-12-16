@@ -43,7 +43,7 @@
   const ansOf = (ex, k) => (A[ex] && A[ex][k]) || null;
 
   /* reveal placeholders: <span class="rv" data-ex data-k data-f> */
-  function rv(ex, k, f, cls) { return `<span class="rv${cls ? " " + cls : ""}" data-ex="${ex}" data-k="${k}"${f ? ` data-f="${f}"` : ""}></span>`; }
+  function rv(ex, k, f, cls, kind) { return `<span class="rv${cls ? " " + cls : ""}" data-ex="${ex}" data-k="${k}"${f ? ` data-f="${f}"` : ""} data-kind="${kind || "gap"}"></span>`; }
   const FMT = {
     letter1A: (a) => { const o = (findEx("1A").options || []).find((o) => o.t === a.show); return o ? o.v : a.show; },
     letter2B: (a) => { const o = (findEx("2B").options || []).find((o) => o.t === a.show); return o ? o.v : a.show; },
@@ -81,7 +81,7 @@
     if (e.kind === "select") {
       const opts = e.options.slice().sort((a, b) => a.v.localeCompare(b.v));
       const two = e.id === "2B";
-      body = `<div class="cols"><ol class="items">${e.items.map((it) => `<li><span class="n">${it.n}</span><span>${it.p} &nbsp;${rv(e.id, it.n, e.id === "1A" ? "letter1A" : "letter2B", "")}</span></li>`).join("")}</ol>
+      body = `<div class="cols"><ol class="items">${e.items.map((it) => `<li><span class="n">${it.n}</span><span>${it.p} &nbsp;${rv(e.id, it.n, e.id === "1A" ? "letter1A" : "letter2B", "", "letter")}</span></li>`).join("")}</ol>
         <div class="lbox" style="align-self:start;font-size:${two ? 19 : 20}px">${opts.map((o) => `<div><b>${o.v}</b>${o.t}</div>`).join("")}</div></div>`;
     } else if (e.kind === "gaptext") {
       body = boxHtml(e.box) + `<div class="para">${gaps(e.text, e.id)}</div>`;
@@ -91,7 +91,7 @@
     } else if (e.kind === "choice") {
       body = `<ol class="items">${e.items.map((it) => `<li><span class="n">${it.n}</span><span>${it.pre} <span class="rv pick" data-ex="${e.id}" data-k="${it.n}">${it.opts.map((o) => `<span class="o">${o}</span>`).join("/")}</span> ${it.post}</span></li>`).join("")}</ol>`;
     } else if (e.kind === "open") {
-      body = `<ol class="items" style="font-size:21px">${e.items.map((it) => `<li><span class="n">${it.n}</span><span style="flex:1"><span class="orig">${it.p}${it.use ? ` <span class="use">→ use: ${it.use}</span>` : ""}</span>${rv(e.id, it.n, "model", "blk")}</span></li>`).join("")}</ol>`;
+      body = `<ol class="items" style="font-size:21px">${e.items.map((it) => `<li><span class="n">${it.n}</span><span style="flex:1"><span class="orig">${it.p}${it.use ? ` <span class="use">→ use: ${it.use}</span>` : ""}</span>${rv(e.id, it.n, "model", "blk", "model")}</span></li>`).join("")}</ol>`;
     }
     add(sname, e.id + " · " + e.title, `<div class="sl">${exHead(e)}<div class="scroll">${body}</div></div>`);
   }
@@ -174,15 +174,15 @@
       const li = (n, inner) => `<li><span class="n">${n}</span><span style="flex:1">${inner}</span></li>`;
       if (t === "tfng" || t === "ynng") {
         h += `<div class="legend">${(t === "tfng" ? ["TRUE", "FALSE", "NOT GIVEN"] : ["YES", "NO", "NOT GIVEN"]).join(" · ")}</div>`;
-        h += `<ol class="items">${g.items.map((x, i) => li(s + i, `${x}<br>${rv("5", s + i)}`)).join("")}</ol>`;
+        h += `<ol class="items">${g.items.map((x, i) => li(s + i, `${x}<br>${rv("5", s + i, "", "", t === "tfng" ? "tf" : "yn")}`)).join("")}</ol>`;
       } else if (t === "headings") {
-        h += `<div class="lbox">${g.options.map((o, i) => `<div><b>${ROMAN[i]}</b>${o}</div>`).join("")}</div><ol class="items">${g.items.map((x, i) => li(s + i, `${x} ${rv("5", s + i)}`)).join("")}</ol>`;
+        h += `<div class="lbox">${g.options.map((o, i) => `<div><b>${ROMAN[i]}</b>${o}</div>`).join("")}</div><ol class="items">${g.items.map((x, i) => li(s + i, `${x} ${rv("5", s + i, "", "", "letter")}`)).join("")}</ol>`;
       } else if (t === "features" || t === "endings") {
-        h += `<div class="lbox">${g.options.map((o, i) => `<div><b>${LET[i]}</b>${o}</div>`).join("")}</div><ol class="items">${g.items.map((x, i) => li(s + i, `${x} ${rv("5", s + i)}`)).join("")}</ol>`;
+        h += `<div class="lbox">${g.options.map((o, i) => `<div><b>${LET[i]}</b>${o}</div>`).join("")}</div><ol class="items">${g.items.map((x, i) => li(s + i, `${x} ${rv("5", s + i, "", "", "letter")}`)).join("")}</ol>`;
       } else if (t === "matchinfo") {
-        h += `<ol class="items">${g.items.map((x, i) => li(s + i, `${x.replace(/_{4,}/g, "…")} ${rv("5", s + i)}`)).join("")}</ol>`;
+        h += `<ol class="items">${g.items.map((x, i) => li(s + i, `${x.replace(/_{4,}/g, "…")} ${rv("5", s + i, "", "", "letter")}`)).join("")}</ol>`;
       } else if (t === "mcq") {
-        h += `<ol class="items">${g.items.map(([stem, opts], i) => li(s + i, `${stem}<div style="font-size:18px">${opts.map((o, j) => `<div><b>${LET[j]}</b> ${o}</div>`).join("")}</div>${rv("5", s + i)}`)).join("")}</ol>`;
+        h += `<ol class="items">${g.items.map(([stem, opts], i) => li(s + i, `${stem}<div style="font-size:18px">${opts.map((o, j) => `<div><b>${LET[j]}</b> ${o}</div>`).join("")}</div>${rv("5", s + i, "", "", "letter")}`)).join("")}</ol>`;
       } else if (t === "sentcomp") {
         h += `<ol class="items">${g.items.map((x, i) => li(s + i, x.replace(/_{4,}/g, rv("5", s + i)))).join("")}</ol>`;
       } else if (t === "notes") {
@@ -243,6 +243,8 @@
     }
     slideEl.innerHTML = ""; slideEl.appendChild(rendered[cur]);
     fillAnswers();
+    if (together) addControls(rendered[cur]);
+    $("#chk").hidden = !together || !$(".rv[data-ex]", slideEl);
     autoFit();
     $("#secname").textContent = s.section + " · " + s.label;
     $("#count").textContent = `${cur + 1} / ${slides.length}`;
@@ -268,6 +270,62 @@
   function show2() { $("#next").textContent = pending() ? "Reveal ›" : cur === slides.length - 1 ? "End" : "Next ›"; }
   function revealAll() { $$(".rv:not(.on)", slideEl).forEach(reveal); show2(); }
 
+  /* ---------- answer together: students type or tap their answers on the board ---------- */
+  let together = false;
+  function addControls(root) {
+    $$(".rv[data-ex]", root).forEach((r) => {
+      if (r.classList.contains("pick")) { r.classList.add("tgp"); return; }
+      if (r.previousElementSibling && r.previousElementSibling.classList.contains("tgc")) return;
+      const kind = r.dataset.kind, k = r.dataset.k, ex = r.dataset.ex;
+      let html;
+      if (kind === "tf" || kind === "yn") {
+        const C = kind === "tf" ? ["TRUE", "FALSE", "NOT GIVEN"] : ["YES", "NO", "NOT GIVEN"];
+        html = `<span class="tgc tgb" data-ex="${ex}" data-k="${k}">${C.map((c) => `<button type="button" data-v="${c}">${c}</button>`).join("")}</span>`;
+      } else if (kind === "model") {
+        html = `<textarea class="tgc tgi tgm" data-ex="${ex}" data-k="${k}" rows="1" placeholder="Students' answer…"></textarea>`;
+      } else {
+        html = `<input class="tgc tgi${kind === "letter" ? " tgl" : ""}" data-ex="${ex}" data-k="${k}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${kind === "letter" ? "?" : "type…"}">`;
+      }
+      r.insertAdjacentHTML("beforebegin", html);
+    });
+  }
+  function removeControls(root) { $$(".tgc", root).forEach((c) => c.remove()); $$(".tgp", root).forEach((p) => { p.classList.remove("tgp"); $$(".o", p).forEach((o) => o.classList.remove("sel", "ok", "bad")); }); }
+  function setTogether(v) {
+    together = v;
+    document.body.classList.toggle("tgmode", v);
+    $("#tg").classList.toggle("on", v);
+    $("#chk").hidden = !v;
+    Object.values(rendered).forEach((d) => (v ? addControls(d) : removeControls(d)));
+    autoFit(); show2();
+  }
+  async function checkSlide() {
+    const by = {};
+    $$(".tgc", slideEl).forEach((c) => {
+      const ex = c.dataset.ex, k = c.dataset.k;
+      const v = c.matches(".tgb") ? (($(".sel", c) || {}).dataset || {}).v || "" : c.value;
+      (by[ex] = by[ex] || {})[k] = v;
+    });
+    $$(".tgp", slideEl).forEach((p) => { const sel = $(".o.sel", p); (by[p.dataset.ex] = by[p.dataset.ex] || {})[p.dataset.k] = sel ? sel.textContent.trim() : ""; });
+    const exs = Object.keys(by); if (!exs.length) { toast("There is nothing to check on this slide."); return; }
+    let score = 0, total = 0;
+    try {
+      for (const ex of exs) {
+        const { data, error } = await RGN.sb.rpc("check_answers", { p_unit: UNO, p_ex: ex, p_responses: by[ex] });
+        if (error) throw error;
+        Object.entries(data.items || {}).forEach(([k, r]) => {
+          if (!(k in by[ex]) || r.ok === null || r.ok === undefined) return;
+          total++; if (r.ok) score++;
+          const c = slideEl.querySelector(`.tgc[data-ex="${ex}"][data-k="${k}"]`);
+          if (c) { c.classList.remove("ok", "bad"); c.classList.add(r.ok ? "ok" : "bad"); }
+          const p = slideEl.querySelector(`.tgp[data-ex="${ex}"][data-k="${k}"]`);
+          if (p) { const sel = $(".o.sel", p); if (sel) { sel.classList.remove("ok", "bad"); sel.classList.add(r.ok ? "ok" : "bad"); } }
+        });
+      }
+      toast(total ? `${score} / ${total} correct${score === total ? " · excellent!" : " · reveal the answers or try again"}` : "Compare with the model answers: press Reveal all.");
+    } catch (e) { toast("Could not check. Check the internet connection."); }
+  }
+  function clearSlide() { delete rendered[cur]; show(cur); }
+
   /* ---------- timer ---------- */
   let tLeft = 0, tId = null;
   function startTimer(sec) {
@@ -292,8 +350,9 @@
   }
 
   /* ---------- input ---------- */
+  document.addEventListener("input", (e) => { if (e.target.classList && e.target.classList.contains("tgc")) e.target.classList.remove("ok", "bad"); });
   document.addEventListener("keydown", (e) => {
-    if (e.target.matches("input,textarea")) return;
+    if (e.target.matches && e.target.matches("input,textarea")) { if (e.key === "Enter" && together) { e.preventDefault(); const all = $$(".tgi", slideEl); const n = all[all.indexOf(e.target) + 1]; if (n) n.focus(); else checkSlide(); } return; }
     const k = e.key;
     if (["ArrowRight", "PageDown", " ", "Enter", "ArrowDown"].includes(k)) { e.preventDefault(); next(); }
     else if (["ArrowLeft", "PageUp", "Backspace", "ArrowUp"].includes(k)) { e.preventDefault(); show(cur - 1); }
@@ -307,6 +366,14 @@
   document.addEventListener("click", (e) => {
     const t = e.target;
     if (!$("#black").hidden) { $("#black").hidden = true; return; }
+    const tb = t.closest(".tgb button");
+    if (tb) { $$("button", tb.parentElement).forEach((b) => b.classList.toggle("sel", b === tb)); tb.parentElement.classList.remove("ok", "bad"); return; }
+    const po = t.closest(".tgp .o");
+    if (po && !po.closest(".rv").classList.contains("on")) { $$(".o", po.parentElement).forEach((o) => { o.classList.toggle("sel", o === po); o.classList.remove("ok", "bad"); }); return; }
+    if (t.closest(".tgc")) return;
+    if (t.closest("#tg")) return setTogether(!together);
+    if (t.closest("#chk")) return checkSlide();
+    if (t.closest("#clr")) return clearSlide();
     const r = t.closest(".rv"); if (r) { reveal(r); show2(); return; }
     if (t.closest("#next")) return next();
     if (t.closest("#prev")) return show(cur - 1);

@@ -7,22 +7,25 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/lesson.css?v=10">
+<link rel="stylesheet" href="assets/css/lesson.css?v=12">
 </head>
 <body>
 <div id="viewport"><div id="stage">
   <div class="lbar">
     <button class="ib" id="mbtn" title="Sections (M)">☰ Sections</button>
     <div class="u" id="uname">Loading…</div><div class="sec" id="secname"></div><div class="sp"></div>
+    <button class="ib" id="tg" title="Students type or tap their answers on the board">✎ Together</button>
+    <button class="ib" id="chk" hidden title="Check the students' answers on this slide">✓ Check</button>
     <button class="ib" id="all" title="Reveal all answers on this slide (A)">Reveal all</button>
+    <button class="ib" id="clr" title="Hide the answers again and clear this slide">↺ Clear</button>
     <button class="ib" id="clock" title="Timer">⏱ Timer</button>
-    <button class="ib" id="fs" title="Full screen (F)">⛶ Full screen</button>
+    <button class="ib" id="fs" title="Full screen (F)">⛶ Full</button>
     <button class="ib" id="exit" title="Leave the lesson and go back to your homepage">✕ Exit</button>
   </div>
   <div id="slide"></div>
   <div class="lfoot">
     <button class="nav prev" id="prev">‹ Back</button>
-    <div class="dots"><span id="count"></span><div class="prog"><i id="bar"></i></div><span class="hint">→ / Space: reveal &amp; next · ← back · A reveal all · F full screen · B black screen</span></div>
+    <div class="dots"><span id="count"></span><div class="prog"><i id="bar"></i></div><span class="hint">→ / Space: reveal one &amp; next · ← back · A reveal all · F full screen · B black screen</span></div>
     <button class="nav" id="next">Next ›</button>
   </div>
   <div id="menu" hidden></div>
@@ -30,9 +33,9 @@
   <div id="toast" hidden></div>
 </div></div>
 <div id="black" hidden></div>
-<script src="assets/js/config.js?v=10"></script>
+<script src="assets/js/config.js?v=12"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=10"></script>
-<script src="assets/js/lesson.js?v=10"></script>
+<script src="assets/js/auth.js?v=12"></script>
+<script src="assets/js/lesson.js?v=12"></script>
 </body>
 </html>
