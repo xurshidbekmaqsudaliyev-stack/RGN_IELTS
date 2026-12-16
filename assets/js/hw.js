@@ -76,6 +76,11 @@
     return files.filter((f) => f.req).map((f) => f.key);
   }
   const pretty = (f) => (f.type === "html" ? f.name.replace(/\.html?$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim() : f.name);
+  /* "2 interactive tests · PDF" */
+  function fileSummary(fs) {
+    const n = {}; fs.forEach((f) => (n[f.type] = (n[f.type] || 0) + 1));
+    return Object.keys(n).map((t) => { const l = FILE[t].label; return n[t] > 1 ? `${n[t]} ${l === l.toUpperCase() ? l : l.toLowerCase()}s` : l; }).join(" · ");
+  }
   const fmtSize = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB");
 
   /* requirements of any homework, as [{key, label}] */
@@ -108,5 +113,5 @@
     return `<div class="bands">${crit(task).map((c) => `<span><small>${c.t}</small><b>${m[c.k]}</b></span>`).join("")}<span class="ov"><small>Overall</small><b>${Number(m.overall).toFixed(1)}</b></span></div>`;
   }
 
-  window.HW = { SECTIONS, short, req, fmtDue, status, unitData, fileType, FILE, markReqs, fmtSize, pretty, reqsOf, title, crit, overall, marksHtml };
+  window.HW = { SECTIONS, short, req, fmtDue, status, unitData, fileType, FILE, markReqs, fmtSize, pretty, fileSummary, reqsOf, title, crit, overall, marksHtml };
 })();

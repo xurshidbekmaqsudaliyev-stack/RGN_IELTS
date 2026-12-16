@@ -92,7 +92,7 @@
     if (a.kind === "extra") {
       const fs = (a.files || []).filter((f) => f.req), ic = fs.some((f) => f.type === "html") ? (a.files.some((f) => f.type === "audio") ? "🎧" : "🖥️") : "📎";
       return { st, html: `<a class="hwcard" href="extra.html?hw=${a.id}"><span class="num" style="background:#2E6F73;font-size:20px">${ic}</span>
-      <div><div class="t">${esc(a.title)}</div><div class="s">Extra · ${fs.map((f) => esc(HW.FILE[f.type].label)).join(" · ")}<br>Due ${HW.fmtDue(a.due_at)}</div></div>
+      <div><div class="t">${esc(a.title)}</div><div class="s">Extra · ${HW.fileSummary(fs)}<br>Due ${HW.fmtDue(a.due_at)}</div></div>
       <span class="st ${st.code}">${st.label}</span></a>` };
     }
     const u = IDX.units.find((x) => x.no === a.unit) || { acc: "#888", topic: "" };
