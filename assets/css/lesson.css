@@ -241,3 +241,7 @@ html[data-theme="dark"] mark.ev{background:#2E6B4C;color:#E8EBF1;outline-color:#
 .thm{display:flex;align-items:center;gap:12px;margin:0 0 18px;font-size:18px;font-weight:700;color:var(--muted)}
 .thm button{height:40px;padding:0 16px;border:1px solid var(--line2);background:var(--card);border-radius:10px;font-size:16px;font-weight:700}
 .thm button.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+
+/* current time, always visible (also in full screen) */
+.now{flex:none;font-variant-numeric:tabular-nums;font-weight:800;font-size:24px;letter-spacing:.02em;color:var(--ink);padding:0 6px;display:flex;align-items:center;gap:8px}
+.now small{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0}

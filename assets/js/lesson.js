@@ -328,6 +328,15 @@
   function clearSlide() { delete rendered[cur]; show(cur); }
 
   /* ---------- timer ---------- */
+  /* current time in the bottom bar */
+  function paintNow() {
+    const el = $("#now"); if (!el) return;
+    const d = new Date();
+    el.innerHTML = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}<small>${d.toLocaleDateString("en-GB", { weekday: "short" })}</small>`;
+  }
+  paintNow(); setInterval(paintNow, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) paintNow(); });
+
   /* counted from the clock, so it stays right when the tab is in the background or the laptop is busy */
   let tLeft = 0, tId = null, tEnd = 0;
   function startTimer(sec) {
