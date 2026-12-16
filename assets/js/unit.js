@@ -11,6 +11,11 @@
   const HWID = /^[0-9a-f-]{36}$/.test(params.get("hw") || "") ? params.get("hw") : null;
   const STORE_KEY = "rgn:unit" + PAD + (HWID ? ":hw:" + HWID : "");
   let WHO = null, HWA = null, HWDONE = new Set(), HWLAST = null, WROWS = {};
+  /* Students see only Part 2 (homework) sections, plus any classwork section their teacher set as homework.
+     Classwork is done on the paper worksheet. ALLOWED = null means the full unit (teacher). */
+  const STUDENTS_SEE_HOMEWORK_ONLY = true;
+  let ALLOWED = null;
+  const shown = () => (ALLOWED ? U.sections.filter((s) => ALLOWED.has(s.id)) : U.sections);
   const app = document.getElementById("app");
   let U = null;
 
@@ -411,7 +416,7 @@
       } else if (t === "mcq") {
         h += `<ol class="items">${g.items.map(([stem, opts], i) => item(s + i, `<div class="p">${stem}</div><div class="opts col">${opts.map((o, j) => `<button type="button" class="opt${A[s + i] === LET[j] ? " sel" : ""}" data-i="${s + i}" data-v="${LET[j]}"><b>${LET[j]}</b>${o}</button>`).join("")}</div>`)).join("")}</ol>`;
       } else if (t === "sentcomp") {
-        h += `<ol class="items">${g.items.map((x, i) => item(s + i, `<div class="p">${gapify(x, "5", s + i)}</div>`)).join("")}</ol>`;
+        h += `<ol class="items">${g.items.map((x, i) => item(s + i, `<div class="p">${gapify(x.replace(/_{4,}/g, "{{g}}"), "5", s + i)}</div>`)).join("")}</ol>`;
       } else if (t === "notes") {
         h += `<div class="notes"><h5>${g.title}</h5>${g.lines.map(([hd, tx]) => hd ? `<div class="nh">${hd}</div>` : `<div class="ni">${gapify(tx, "5")}</div>`).join("")}</div><div class="slot"></div>`;
       } else if (t === "table") {
@@ -625,7 +630,7 @@
     if (sec.reading) list.push({ id: "5", kind: "reading" });
     return list;
   }
-  function allExercises() { return U.sections.flatMap(exercisesOf); }
+  function allExercises() { return shown().flatMap(exercisesOf); }
   function updateProgress() {
     const all = allExercises(), done = all.filter((e) => S.first[e.id]).length;
     const b = $("#pbar"); if (b) b.style.width = Math.round((100 * done) / all.length) + "%";
@@ -659,19 +664,29 @@
     const hwBanner = HWA ? (() => { const st = HW.status(HWA, reqs, HWDONE, HWLAST); return `<div class="hwbanner ${st.code}"><div><b>Homework</b> · due ${HW.fmtDue(HWA.due_at)}${HWA.allow_late ? "" : " · no late work"}</div><div class="hwst">${st.label}</div></div>`; })() : "";
     app.innerHTML = topBar("", `Unit ${U.no} · ${U.topic}`, "IELTS Academic · Lexical Resource") + `<main class="wrap">
       <section class="hero"><div class="kick">Unit ${PAD}</div><h1>${U.topic}<span>.</span></h1>
-        <p>Band 6.0 → 7.0+ · work through the sections in order, or jump to your homework.</p>
-        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span>${WHO && WHO.role === "teacher" ? `<a class="chip" href="lesson.html?u=${U.no}&v=15" target="_blank" rel="noopener">Smartboard lesson ↗</a>` : ""}</div></section>
+        ${ALLOWED ? `<p>Band 6.0 → 7.0+ · your homework for this unit. Classwork is in your paper worksheet.</p>`
+          : `<p>Band 6.0 → 7.0+ · work through the sections in order, or jump to your homework.</p>
+        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span>${WHO && WHO.role === "teacher" ? `<a class="chip" href="lesson.html?u=${U.no}&v=16" target="_blank" rel="noopener">Smartboard lesson ↗</a>` : ""}</div>`}</section>
       ${hwBanner}
-      <div class="part">Part 1 · Classwork</div><div class="slist">${U.sections.filter((s) => s.part === 1).map(card).join("")}</div>
-      <div class="part">Part 2 · Homework</div><div class="slist">${U.sections.filter((s) => s.part === 2).map(card).join("")}</div>
+      ${ALLOWED ? (() => { const p1 = shown().filter((s) => s.part === 1), p2 = shown().filter((s) => s.part === 2);
+          return `${p1.length ? `<div class="part">Set as homework</div><div class="slist">${p1.map(card).join("")}</div>` : ""}<div class="part">Homework</div><div class="slist">${p2.map(card).join("")}</div>`; })()
+        : `<div class="part">Part 1 · Classwork</div><div class="slist">${U.sections.filter((s) => s.part === 1).map(card).join("")}</div>
+      <div class="part">Part 2 · Homework</div><div class="slist">${U.sections.filter((s) => s.part === 2).map(card).join("")}</div>`}
       <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS · ${WHO && WHO.role === "student" ? "your answers are saved to your account" : "your answers are saved on this device"}</div></main>`;
     updateProgress();
   }
 
   function section(id) {
-    const i = U.sections.findIndex((s) => s.id === id);
+    if (ALLOWED && U.sections.some((s) => s.id === id) && !ALLOWED.has(id)) {
+      document.body.classList.remove("rx-on"); clearInterval(rxTimer);
+      app.innerHTML = topBar("#", `Unit ${U.no} · ${U.topic}`, "Classwork") + `<main class="wrap"><section class="shead"><div class="kick">Part 1 · Classwork</div>
+        <h2>This part is done in class</h2><p>Use your paper worksheet for classwork. Your homework sections are on the unit page.</p></section>
+        <p><a class="btn" href="#">See my homework →</a></p></main>`;
+      window.scrollTo(0, 0); return;
+    }
+    const list = shown(), i = list.findIndex((s) => s.id === id);
     if (i < 0) return overview();
-    const s = U.sections[i], prev = U.sections[i - 1], next = U.sections[i + 1];
+    const s = list[i], prev = list[i - 1], next = list[i + 1];
     document.title = `${s.title} · Unit ${U.no} · RGN_IELTS`;
     let body = "";
     if (s.vocab) body += vocabHtml(s.vocab);
@@ -788,6 +803,14 @@
         }
       }
     } catch (e) {}
+    if (STUDENTS_SEE_HOMEWORK_ONLY && WHO.role === "student") {
+      ALLOWED = new Set(U.sections.filter((s) => s.part === 2).map((s) => s.id));
+      try {
+        const { data } = await RGN.sb.from("assignments").select("sections").eq("kind", "unit").eq("unit", UNO);
+        (data || []).forEach((a) => (a.sections || []).forEach((id) => ALLOWED.add(id)));
+      } catch (e) {}
+      if (HWA) HWA.sections.forEach((id) => ALLOWED.add(id));
+    }
   }
 
   function route() {
