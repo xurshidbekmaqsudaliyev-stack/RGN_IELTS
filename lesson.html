@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smartboard lesson · RGN_IELTS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/lesson.css?v=6">
+</head>
+<body>
+<div id="viewport"><div id="stage">
+  <div class="lbar">
+    <button class="ib" id="mbtn" title="Sections (M)">☰ Sections</button>
+    <div class="u" id="uname">Loading…</div><div class="sec" id="secname"></div><div class="sp"></div>
+    <button class="ib" id="all" title="Reveal all answers on this slide (A)">Reveal all</button>
+    <button class="ib" id="clock" title="Timer">⏱ Timer</button>
+    <button class="ib" id="fs" title="Full screen (F)">⛶ Full screen</button>
+  </div>
+  <div id="slide"></div>
+  <div class="lfoot">
+    <button class="nav prev" id="prev">‹ Back</button>
+    <div class="dots"><span id="count"></span><div class="prog"><i id="bar"></i></div><span class="hint">→ / Space: reveal &amp; next · ← back · A reveal all · F full screen · B black screen</span></div>
+    <button class="nav" id="next">Next ›</button>
+  </div>
+  <div id="menu" hidden></div>
+  <div id="tpop" hidden><button data-min="1">1 min</button><button data-min="2">2 min</button><button data-min="5">5 min</button><button data-min="10">10 min</button><button data-min="20">20 min</button><button data-min="40">40 min</button></div>
+  <div id="toast" hidden></div>
+</div></div>
+<div id="black" hidden></div>
+<script src="assets/js/config.js?v=6"></script>
+<script src="assets/js/lesson.js?v=6"></script>
+</body>
+</html>

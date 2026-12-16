@@ -592,7 +592,7 @@
     app.innerHTML = topBar("", `Unit ${U.no} · ${U.topic}`, "IELTS Academic · Lexical Resource") + `<main class="wrap">
       <section class="hero"><div class="kick">Unit ${PAD}</div><h1>${U.topic}<span>.</span></h1>
         <p>Band 6.0 → 7.0+ · work through the sections in order, or jump to your homework.</p>
-        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span></div></section>
+        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span><a class="chip" href="lesson.html?u=${U.no}" target="_blank" rel="noopener">Smartboard lesson ↗</a></div></section>
       <div class="part">Part 1 · Classwork</div><div class="slist">${U.sections.filter((s) => s.part === 1).map(card).join("")}</div>
       <div class="part">Part 2 · Homework</div><div class="slist">${U.sections.filter((s) => s.part === 2).map(card).join("")}</div>
       <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS · your answers are saved on this device</div></main>`;
