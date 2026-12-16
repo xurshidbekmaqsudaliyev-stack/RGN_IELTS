@@ -1,8 +1,8 @@
 -- RGN_IELTS · mock exams, step 3: writing, marking, released results.
 
 alter table public.mocks add column if not exists finished_at timestamptz;
--- Teachers marks per student: {"t1":{"ta":6,"cc":6,"lr":6,"gra":6},"t2":{…},"speaking":6.5,"comment":"…",
---   "bands":{"listening":6.5,"reading":7,"writing":6,"speaking":6.5,"overall":6.5}, "l_raw":…, "r_raw":…}
+-- Teachers marks per student: {t1:{ta:6,cc:6,lr:6,gra:6},t2:{...},speaking:6.5,comment:...,
+--   bands:{listening:6.5,reading:7,writing:6,speaking:6.5,overall:6.5}, l_raw:..., r_raw:...}
 alter table public.mock_attempts add column if not exists marks jsonb not null default '{}'::jsonb;
 
 -- During Writing the student also gets the two prompts and their saved texts.
@@ -29,17 +29,16 @@ begin
     'answers', case when tl->>'section' in ('listening', 'reading', 'writing') then coalesce(a.answers->(tl->>'section'), '{}'::jsonb) else '{}'::jsonb end);
 end $$;
 
--- Save answers for the open section (writing = {"t1": "...", "t2": "..."}). If the teacher presses Finish,
+-- Save answers for the open section (writing = {t1: ..., t2: ...}). If the teacher presses Finish,
 -- saves sent within 30 seconds of that moment still count, as if made at that moment.
 create or replace function public.mock_save(p_mock uuid, p_section text, p_answers jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare tl jsonb; m public.mocks; endt timestamptz; startt timestamptz; te timestamptz;
+declare tl jsonb; m public.mocks; endt timestamptz; startt timestamptz; te timestamptz; lim int := 20000;
 begin
   if not public.mock_booked(p_mock) then raise exception 'You have not booked this mock'; end if;
   if p_section not in ('listening', 'reading', 'writing') then raise exception 'Unknown section'; end if;
-  if jsonb_typeof(p_answers) <> 'object' or length(p_answers::text) > case when p_section = 'writing' then 60000 else 20000 end then
-    raise exception 'Bad answers';
-  end if;
+  if p_section = 'writing' then lim := 60000; end if;
+  if jsonb_typeof(p_answers) <> 'object' or length(p_answers::text) > lim then raise exception 'Bad answers'; end if;
   select * into m from public.mocks where id = p_mock;
   te := case when m.status = 'running' then now()
              when m.status = 'finished' and m.finished_at is not null and now() < m.finished_at + interval '30 seconds' then m.finished_at
