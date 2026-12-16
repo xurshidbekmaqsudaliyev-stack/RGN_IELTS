@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=7">
+<link rel="stylesheet" href="assets/css/app.css?v=8">
 <style>
   .ugrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:8px 0 30px}
   .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:#fff;box-shadow:var(--shadow)}
@@ -22,23 +22,59 @@
 <main class="wrap">
   <section class="hero"><div class="kick">Band 6.0 → 7.0+</div><h1>IELTS Lexical Resource<span>.</span></h1>
     <p>21 topic units with vocabulary, language chunks, reading, writing and speaking practice. Your answers are checked instantly.</p></section>
+  <div id="mine"></div>
   <div class="part">Units</div>
   <div class="ugrid" id="units"></div>
   <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS</div>
 </main>
+
+<script src="assets/js/config.js?v=8"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="assets/js/auth.js?v=8"></script>
+<script src="assets/js/hw.js?v=8"></script>
+<script src="assets/js/menu.js?v=8"></script>
 <script>
+let IDX = null;
+const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 fetch("data/units/index.json").then(r => r.json()).then(d => {
+  IDX = d;
   document.getElementById("units").innerHTML = d.units.map(u => {
     const live = d.live.includes(u.no);
     return `<a class="ucard${live ? "" : " off"}" href="${live ? "unit.html?u=" + u.no : "#"}">
       <span class="num" style="background:${u.acc}">${String(u.no).padStart(2, "0")}</span>
       <div><div class="t">${u.topic}</div><div class="s">${live ? "Open unit" : "Coming soon"}</div></div></a>`;
   }).join("");
+  mine();
 });
+
+async function mine() {
+  const box = document.getElementById("mine");
+  if (!window.RGN) return;
+  const who = await RGN.me().catch(() => ({}));
+  if (!who.user) { box.innerHTML = `<div class="hwbanner"><div><b>Students:</b> log in to see your homework and save your results.</div><a class="btn" href="login.html">Log in</a></div>`; return; }
+  if (who.role === "teacher") { box.innerHTML = `<div class="hwbanner"><div><b>Signed in as the teacher.</b></div><a class="btn" href="teacher.html">Teacher area</a></div>`; return; }
+  if (who.role !== "student") return;
+  const since = new Date(Date.now() - 21 * 864e5).toISOString();
+  const { data: list } = await RGN.sb.from("assignments").select("*").gte("due_at", since).order("due_at");
+  const ids = (list || []).map((a) => a.id);
+  const [at, w] = ids.length ? await Promise.all([
+    RGN.sb.from("attempts").select("assignment_id, ex, created_at").in("assignment_id", ids).eq("student_id", who.user.id),
+    RGN.sb.from("writing").select("assignment_id, task, submitted_at").in("assignment_id", ids).eq("student_id", who.user.id),
+  ]) : [{ data: [] }, { data: [] }];
+  const cards = await Promise.all((list || []).map(async (a) => {
+    const unit = await HW.unitData(a.unit);
+    const reqs = HW.req(unit, a.sections);
+    const done = new Set(); let last = null;
+    (at.data || []).filter((x) => x.assignment_id === a.id).forEach((x) => { done.add(x.ex); if (!last || x.created_at > last) last = x.created_at; });
+    (w.data || []).filter((x) => x.assignment_id === a.id && x.submitted_at).forEach((x) => { done.add("w:" + x.task); if (!last || x.submitted_at > last) last = x.submitted_at; });
+    const st = HW.status(a, reqs, done, last);
+    const u = IDX.units.find((x) => x.no === a.unit) || { acc: "#888", topic: "" };
+    return `<a class="hwcard" href="unit.html?u=${a.unit}&hw=${a.id}"><span class="num" style="background:${u.acc}">${String(a.unit).padStart(2, "0")}</span>
+      <div><div class="t">Unit ${a.unit} · ${esc(u.topic)}</div><div class="s">${a.sections.map((x) => HW.short[x] || x).join(" · ")}<br>Due ${HW.fmtDue(a.due_at)}</div></div>
+      <span class="st ${st.code}">${st.label}</span></a>`;
+  }));
+  box.innerHTML = `<div class="part">My homework · ${esc(who.name)}</div>${cards.length ? `<div class="hwlist">${cards.join("")}</div>` : `<p class="msg">No homework right now. Well done!</p>`}`;
+}
 </script>
-<script src="assets/js/config.js?v=7"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=7"></script>
-<script src="assets/js/menu.js?v=7"></script>
 </body>
 </html>

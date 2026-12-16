@@ -291,3 +291,17 @@ body.rx-on .top .wrap{max-width:none}
 
 .mwho{padding:10px 16px;font-size:13.5px;color:var(--muted);border-bottom:1px solid var(--line)}
 .mwho b{color:var(--ink)}
+/* homework */
+.hwtag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:#FFF1D6;color:#8A5A00;border-radius:6px;padding:2px 7px;vertical-align:middle}
+.scard.hwc{border-color:#F0C46B;box-shadow:0 0 0 2px #FFF1D6}
+.hwbanner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0 0;padding:14px 16px;border-radius:14px;background:#FFF7E6;border:1px solid #F0D9A8;font-size:15px}
+.hwbanner .hwst{font-weight:800}
+.hwbanner.done{background:var(--ok-soft);border-color:#A8D8BC}.hwbanner.done .hwst{color:var(--ok)}
+.hwbanner.overdue{background:var(--bad-soft);border-color:#E6B4B0}.hwbanner.overdue .hwst{color:var(--bad)}
+.hwbanner.late .hwst{color:var(--warn)}
+.hwlist{display:grid;gap:10px;margin:8px 0 6px}
+.hwcard{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid #F0D9A8;border-radius:var(--radius);background:#FFFCF5;text-decoration:none;box-shadow:var(--shadow)}
+.hwcard .num{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:800}
+.hwcard .t{font-weight:700}.hwcard .s{font-size:13px;color:var(--muted)}
+.hwcard .st{margin-left:auto;font-size:12.5px;font-weight:800;white-space:nowrap;text-align:right}
+.hwcard .st.done{color:var(--ok)}.hwcard .st.overdue{color:var(--bad)}.hwcard .st.late{color:var(--warn)}

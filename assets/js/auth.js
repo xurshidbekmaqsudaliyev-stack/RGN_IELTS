@@ -3,6 +3,7 @@
 (function () {
   "use strict";
   const C = window.RGN_CONFIG;
+  if (!window.supabase || !window.supabase.createClient) return; // library blocked: pages fall back to anonymous mode
   const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: "rgn-auth" },
   });

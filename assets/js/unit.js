@@ -8,7 +8,9 @@
   const params = new URLSearchParams(location.search);
   const UNO = Math.max(1, Math.min(21, parseInt(params.get("u") || "1", 10) || 1));
   const PAD = String(UNO).padStart(2, "0");
-  const STORE_KEY = "rgn:unit" + PAD;
+  const HWID = /^[0-9a-f-]{36}$/.test(params.get("hw") || "") ? params.get("hw") : null;
+  const STORE_KEY = "rgn:unit" + PAD + (HWID ? ":hw:" + HWID : "");
+  let WHO = null, HWA = null, HWDONE = new Set(), HWLAST = null, WROWS = {};
   const app = document.getElementById("app");
   let U = null;
 
@@ -26,6 +28,15 @@
   const LET = "ABCDEFGHIJKLMNOP";
 
   async function check(ex, responses) {
+    if (window.RGN) {
+      const student = WHO && WHO.role === "student";
+      const { data, error } = student
+        ? await RGN.sb.rpc("submit_answers", { p_unit: UNO, p_ex: ex, p_responses: responses, p_assignment: HWA ? HWA.id : null })
+        : await RGN.sb.rpc("check_answers", { p_unit: UNO, p_ex: ex, p_responses: responses });
+      if (error) throw new Error(error.message);
+      if (student && HWA) { HWDONE.add(ex); HWLAST = new Date().toISOString(); }
+      return data;
+    }
     const r = await fetch(CFG.supabaseUrl + "/rest/v1/rpc/check_answers", {
       method: "POST",
       headers: { apikey: CFG.supabaseKey, Authorization: "Bearer " + CFG.supabaseKey, "Content-Type": "application/json" },
@@ -317,8 +328,46 @@
       <div class="wc">Words: <b data-wc="essay">${words(S.w.essay)}</b> · aim for 270–320</div>
       <div class="exh" style="margin-top:16px"><h3 style="font-size:15px">Language checklist · tick when used</h3></div>
       <div class="checks">${checks.map((c, i) => `<label><input type="checkbox" data-c="ck${i}"${S.w["ck" + i] ? " checked" : ""}> ${c}</label>`).join("")}</div>
+      ${submitBox("task2", "essay")}
       <div class="actions"><button class="btn ghost" data-guide>Show the planning guide</button><span class="msg"></span></div><div class="slot"></div>
       <div class="tip">When you have finished, compare your essay with the <a href="#s=essay"><b>Band 9 sample essay</b></a> in Section 6.</div></div>`;
+  }
+
+  function submitBox(task, field) {
+    const sec = task === "task1" ? "task1" : "writing";
+    if (!HWA || !HWA.sections.includes(sec) || !WHO || WHO.role !== "student") return "";
+    const row = WROWS[task];
+    if (row && row.submitted_at) {
+      const m = row.marks || {};
+      const marked = row.marked_at ? `<div class="model" style="margin-top:10px"><h4>Teacher feedback</h4>${Object.keys(m).length ? `<p style="font-family:var(--sans);font-size:15px">${Object.entries(m).map(([k, v]) => `<b>${esc(k)}:</b> ${esc(v)}`).join(" · ")}</p>` : ""}${row.comment ? `<p style="font-family:var(--sans);font-size:15px">${esc(row.comment)}</p>` : ""}</div>` : "";
+      return `<div class="tip" data-sub="${task}">✓ <b>Submitted to your teacher</b> on ${HW.fmtDue(row.submitted_at)}${new Date(row.submitted_at) > new Date(HWA.due_at) ? " · <b>late</b>" : ""}. ${row.marked_at ? "" : "Your teacher will mark it soon."}${marked}</div>`;
+    }
+    return `<div class="actions" data-sub="${task}"><button class="btn" data-submit="${task}" data-field="${field}">Submit to teacher</button><span class="msg">Homework · due ${HW.fmtDue(HWA.due_at)}</span></div>`;
+  }
+
+  async function submitWriting(btn) {
+    const task = btn.dataset.submit, body = S.w[btn.dataset.field] || "", n = words(body), msg = btn.nextElementSibling;
+    if (n < 50) { msg.className = "msg err"; msg.textContent = `Your answer has only ${n} words. Write more before submitting.`; return; }
+    if (!confirm(`Submit your ${task === "task1" ? "Task 1 answer" : "essay"} (${n} words)? You cannot change it after submitting.`)) return;
+    btn.disabled = true; msg.className = "msg"; msg.textContent = "Submitting…";
+    try {
+      const uid = WHO.user.id;
+      let row = WROWS[task];
+      if (!row) {
+        const ins = await RGN.sb.from("writing").insert({ student_id: uid, assignment_id: HWA.id, unit: UNO, task, body, words: n }).select().single();
+        if (ins.error) throw ins.error;
+        row = ins.data;
+      }
+      const up = await RGN.sb.from("writing").update({ body, words: n, submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", row.id).select().single();
+      if (up.error) throw up.error;
+      WROWS[task] = up.data; HWDONE.add("w:" + task); HWLAST = up.data.submitted_at;
+      const box = btn.closest("[data-sub]"); box.outerHTML = submitBox(task, btn.dataset.field);
+      lockWriting();
+    } catch (e) { btn.disabled = false; msg.className = "msg err"; msg.textContent = "Could not submit: " + (e.message || e); }
+  }
+  function lockWriting() {
+    if (WROWS.task2 && WROWS.task2.submitted_at) { const t = $('[data-w="essay"]'); if (t) t.readOnly = true; }
+    if (WROWS.task1 && WROWS.task1.submitted_at) { const t = $('[data-w="task1"]'); if (t) t.readOnly = true; }
   }
 
   function speakingHtml(Sp) {
@@ -557,6 +606,7 @@
       <div class="ex"><div class="exh"><span class="code">10</span><h3>Your answer</h3></div>
         <textarea class="big" data-w="task1" placeholder="Write your answer here…">${esc(S.w.task1 || "")}</textarea>
         <div class="wc">Words: <b data-wc="task1">${words(S.w.task1)}</b> · at least 150</div>
+        ${submitBox("task1", "task1")}
         <div class="actions"><button class="btn ghost" data-t1model>Show the model answer</button><span class="msg"></span></div><div class="slot"></div></div>`;
   }
 
@@ -584,18 +634,28 @@
     document.title = `Unit ${U.no} · ${U.topic} · RGN_IELTS`;
     const nw = U.sections[0].vocab.reduce((a, g) => a + g.items.length, 0);
     const nc = U.sections[1].chunks.reduce((a, g) => a + g.items.length, 0);
+    const reqs = HWA ? HW.req(U, HWA.sections) : [];
     const card = (s) => {
-      const ex = exercisesOf(s), d = ex.filter((e) => S.first[e.id]).length;
-      const st = ex.length ? (d === ex.length ? `<span class="st done">✓ Done</span>` : `<span class="st">${d} / ${ex.length}</span>`) : "";
-      return `<a class="scard" href="#s=${s.id}"><span class="num">${String(s.num).padStart(2, "0")}</span><div><div class="t">${s.title}</div><div class="s">${s.sub}</div></div>${st}</a>`;
+      const isHw = HWA && HWA.sections.includes(s.id);
+      let st = "";
+      if (isHw) {
+        const r = reqs.filter((x) => x.sec === s.id), d = r.filter((x) => HWDONE.has(x.key)).length;
+        st = d === r.length ? `<span class="st done">✓ Done</span>` : `<span class="st">${d} / ${r.length}</span>`;
+      } else if (!HWA) {
+        const ex = exercisesOf(s), d = ex.filter((e) => S.first[e.id]).length;
+        st = ex.length ? (d === ex.length ? `<span class="st done">✓ Done</span>` : `<span class="st">${d} / ${ex.length}</span>`) : "";
+      }
+      return `<a class="scard${isHw ? " hwc" : ""}" href="#s=${s.id}"><span class="num">${String(s.num).padStart(2, "0")}</span><div><div class="t">${s.title}${isHw ? ` <span class="hwtag">Homework</span>` : ""}</div><div class="s">${s.sub}</div></div>${st}</a>`;
     };
+    const hwBanner = HWA ? (() => { const st = HW.status(HWA, reqs, HWDONE, HWLAST); return `<div class="hwbanner ${st.code}"><div><b>Homework</b> · due ${HW.fmtDue(HWA.due_at)}${HWA.allow_late ? "" : " · no late work"}</div><div class="hwst">${st.label}</div></div>`; })() : "";
     app.innerHTML = topBar("", `Unit ${U.no} · ${U.topic}`, "IELTS Academic · Lexical Resource") + `<main class="wrap">
       <section class="hero"><div class="kick">Unit ${PAD}</div><h1>${U.topic}<span>.</span></h1>
         <p>Band 6.0 → 7.0+ · work through the sections in order, or jump to your homework.</p>
         <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span><a class="chip" href="lesson.html?u=${U.no}" target="_blank" rel="noopener">Smartboard lesson ↗</a></div></section>
+      ${hwBanner}
       <div class="part">Part 1 · Classwork</div><div class="slist">${U.sections.filter((s) => s.part === 1).map(card).join("")}</div>
       <div class="part">Part 2 · Homework</div><div class="slist">${U.sections.filter((s) => s.part === 2).map(card).join("")}</div>
-      <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS · your answers are saved on this device</div></main>`;
+      <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS · ${WHO && WHO.role === "student" ? "your answers are saved to your account" : "your answers are saved on this device"}</div></main>`;
     updateProgress();
   }
 
@@ -622,13 +682,14 @@
     if (s.reading) {
       app.innerHTML = topBar("#", `Unit ${U.no} · ${U.topic}`, `${String(s.num).padStart(2, "0")} · ${s.title}`) + `<main class="rx-wrap">${body}</main>`;
     } else app.innerHTML = topBar("#", `Unit ${U.no} · ${U.topic}`, `${String(s.num).padStart(2, "0")} · ${s.title}`) +
-      `<main class="wrap"><section class="shead"><div class="kick">${s.part === 1 ? "Part 1 · Classwork" : "Part 2 · Homework"} · ${String(s.num).padStart(2, "0")}</div><h2>${s.title}</h2><p>${s.sub}</p></section>${body}${nav}
+      `<main class="wrap"><section class="shead"><div class="kick">${s.part === 1 ? "Part 1 · Classwork" : "Part 2 · Homework"} · ${String(s.num).padStart(2, "0")}${HWA && HWA.sections.includes(s.id) ? ` · <span class="hwtag">Homework · due ${HW.fmtDue(HWA.due_at)}</span>` : ""}</div><h2>${s.title}</h2><p>${s.sub}</p></section>${body}${nav}
       <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS</div></main>`;
     window.scrollTo(0, 0);
 
     (s.exercises || []).forEach((ex) => mountExercise($("#ex-" + ex.id), ex));
     if (s.reading) { mountExercise($("#ex-5"), { id: "5", kind: "reading" }); mountReading(s.reading); } else { document.body.classList.remove("rx-on"); clearInterval(rxTimer); }
     bindSectionExtras(s);
+    lockWriting();
     updateProgress();
   }
 
@@ -650,6 +711,7 @@
       if (ev) { const m = $(`#rxLeft mark.ev[data-q="${ev.dataset.ev}"]`); if (m) { m.scrollIntoView({ block: "center", behavior: "smooth" }); m.classList.remove("flash"); void m.offsetWidth; m.classList.add("flash"); } }
       const g = e.target.closest("[data-guide]");
       if (g) modelBox(g, "3", (r) => { const x = r.items.guide; return x ? `<table class="rtable">${x.extra.rows.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join("")}</table>` : ""; }, "Planning guide");
+      const sub = e.target.closest("[data-submit]"); if (sub) submitWriting(sub);
       const t1 = e.target.closest("[data-t1model]");
       if (t1) modelBox(t1, "10", (r) => { const x = r.items.model; return x ? x.extra.paras.map((p) => `<p>${p}</p>`).join("") : ""; }, "Model answer");
     });
@@ -687,6 +749,25 @@
     tick = { i, id: setInterval(() => { left--; show(); if (left <= 0) { clearInterval(tick.id); out.textContent = "Time!"; btn.textContent = "Start 2:00"; tick = null; } }, 1000) };
   }
 
+  async function init() {
+    if (!window.RGN) return;
+    try {
+      WHO = await RGN.me();
+      if (HWID && WHO.role === "student") {
+        const [a, at, w] = await Promise.all([
+          RGN.sb.from("assignments").select("*").eq("id", HWID).maybeSingle(),
+          RGN.sb.from("attempts").select("ex, created_at").eq("assignment_id", HWID).eq("student_id", WHO.user.id).order("created_at"),
+          RGN.sb.from("writing").select("*").eq("assignment_id", HWID).eq("student_id", WHO.user.id),
+        ]);
+        if (a.data && a.data.unit === UNO) {
+          HWA = a.data;
+          (at.data || []).forEach((x) => { HWDONE.add(x.ex); HWLAST = x.created_at; });
+          (w.data || []).forEach((x) => { WROWS[x.task] = x; if (x.submitted_at) { HWDONE.add("w:" + x.task); if (!HWLAST || x.submitted_at > HWLAST) HWLAST = x.submitted_at; } });
+        }
+      }
+    } catch (e) {}
+  }
+
   function route() {
     const m = location.hash.match(/s=([\w-]+)/);
     if (m) section(m[1]); else overview();
@@ -699,7 +780,7 @@
     if (c.sec) document.documentElement.style.setProperty("--sec", c.sec);
     if (c.ter) document.documentElement.style.setProperty("--ter", c.ter);
     window.addEventListener("hashchange", route);
-    route();
+    init().then(route);
   }).catch(() => {
     app.innerHTML = `<div class="wrap loading">Unit ${UNO} is not available yet. <a href="./">Back to all units</a></div>`;
   });
