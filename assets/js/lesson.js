@@ -109,13 +109,13 @@
       <div class="wgrid">${all.map((v) => `<div><small>${v.g.toUpperCase()}</small>${v.w}</div>`).join("")}</div></div>`);
     all.forEach((v, i) => add(S1.title, `${i + 1}. ${v.w}`, `<div class="sl"><div class="word"><div class="grp">${v.g} · ${i + 1} / ${all.length}</div>
       <div class="w"><b>${v.w}</b><span class="ipa">${v.ipa}</span><button class="say" data-say="${esc(v.w)}" aria-label="Listen">🔊</button></div>
-      <span class="rv blk" data-txt>${v.d}</span><span class="rv blk ex" data-txt>${v.e}</span><span class="rv blk col" data-txt>+ ${v.c}</span></div></div>`));
+      <div class="wd">${v.d}</div><div class="we">${v.e}</div><div><span class="wc">+ ${v.c}</span></div></div></div>`));
     (S1.exercises || []).forEach((e) => exSlide(S1.title, e));
 
     // 2 · chunks
     secTitle(S2);
-    S2.chunks.forEach((g) => add(S2.title, g.group, `<div class="sl"><div class="kick">Section 02 · Chunks</div><div class="h1">${g.group}</div><p class="sub">What does each chunk mean? Tap to check.</p>
-      <div class="scroll"><table class="ctab">${g.items.map((c) => `<tr><td class="c">${c.c}</td><td><span class="rv blk" data-txt>${c.m}</span></td><td><span class="rv blk ex" data-txt>${c.e}</span></td></tr>`).join("")}</table></div></div>`));
+    S2.chunks.forEach((g) => add(S2.title, g.group, `<div class="sl"><div class="kick">Section 02 · Chunks</div><div class="h1">${g.group}</div>
+      <div class="scroll"><table class="ctab"><tr class="hd"><td>Chunk</td><td>Meaning</td><td>Example</td></tr>${g.items.map((c) => `<tr><td class="c">${c.c}</td><td class="m">${c.m}</td><td class="e">${c.e}</td></tr>`).join("")}</table></div></div>`));
     (S2.exercises || []).forEach((e) => exSlide(S2.title, e));
 
     // 3 · writing task 2
@@ -312,6 +312,7 @@
     if (t.closest("#prev")) return show(cur - 1);
     if (t.closest("#all")) return revealAll();
     if (t.closest("#fs")) return fullscreen();
+    if (t.closest("#exit")) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.href = "./"; return; }
     if (t.closest("#mbtn")) return menu();
     const go = t.closest("[data-go]"); if (go) return show(+go.dataset.go);
     if (t.closest("#clock")) { if (tId && tLeft > 0) stopTimer(); else { const p = $("#tpop"); p.hidden = !p.hidden; } return; }

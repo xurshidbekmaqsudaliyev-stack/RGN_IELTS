@@ -188,3 +188,13 @@ mark.ev.flash{animation:flash 1.2s ease 2}
 .qr p{font-size:24px;text-align:left;margin:0 0 8px}
 .rv.blk{position:relative}
 .rv.blk:not(.on)::after{position:absolute;left:16px;top:50%;transform:translateY(-50%)}
+/* vocabulary and chunks shown in full */
+.word .wd{font-size:32px;line-height:1.45;margin-top:10px;max-width:1250px}
+.word .we{font-family:var(--serif);font-style:italic;font-size:29px;line-height:1.5;color:#3C4352;margin-top:16px;padding-left:18px;border-left:4px solid var(--ter)}
+.word .we b{color:var(--acc);font-style:normal}
+.word .wc{display:inline-block;margin-top:18px;font-size:24px;font-weight:800;color:var(--sec);background:#E6F1F1;border-radius:10px;padding:6px 16px}
+.ctab tr.hd td{font-size:15px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding-bottom:6px}
+.ctab td.m{font-size:21px;width:33%}
+.ctab td.e{font-family:var(--serif);font-style:italic;font-size:20px;color:#3C4352}
+.ctab td.e b{color:var(--acc);font-style:normal}
+#exit:hover{border-color:#B3261E;color:#B3261E}
