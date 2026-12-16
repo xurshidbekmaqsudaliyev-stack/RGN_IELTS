@@ -651,7 +651,7 @@
     app.innerHTML = topBar("", `Unit ${U.no} · ${U.topic}`, "IELTS Academic · Lexical Resource") + `<main class="wrap">
       <section class="hero"><div class="kick">Unit ${PAD}</div><h1>${U.topic}<span>.</span></h1>
         <p>Band 6.0 → 7.0+ · work through the sections in order, or jump to your homework.</p>
-        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span><a class="chip" href="lesson.html?u=${U.no}" target="_blank" rel="noopener">Smartboard lesson ↗</a></div></section>
+        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span>${WHO && WHO.role === "teacher" ? `<a class="chip" href="lesson.html?u=${U.no}" target="_blank" rel="noopener">Smartboard lesson ↗</a>` : ""}</div></section>
       ${hwBanner}
       <div class="part">Part 1 · Classwork</div><div class="slist">${U.sections.filter((s) => s.part === 1).map(card).join("")}</div>
       <div class="part">Part 2 · Homework</div><div class="slist">${U.sections.filter((s) => s.part === 2).map(card).join("")}</div>
@@ -750,9 +750,9 @@
   }
 
   async function init() {
-    if (!window.RGN) return;
+    if (!window.RGN) { app.innerHTML = `<div class="wrap loading">Could not load the site. Check your internet connection and refresh.</div>`; return new Promise(() => {}); }
+    WHO = await RGN.requireLogin();
     try {
-      WHO = await RGN.me();
       if (HWID && WHO.role === "student") {
         const [a, at, w] = await Promise.all([
           RGN.sb.from("assignments").select("*").eq("id", HWID).maybeSingle(),

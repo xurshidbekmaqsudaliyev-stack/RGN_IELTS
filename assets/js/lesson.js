@@ -30,13 +30,8 @@
     try { A = JSON.parse(localStorage.getItem(CACHE) || "{}"); } catch (e) {}
     const got = await Promise.all(exIds.map(async (ex) => {
       try {
-        const r = await fetch(CFG.supabaseUrl + "/rest/v1/rpc/check_answers", {
-          method: "POST",
-          headers: { apikey: CFG.supabaseKey, Authorization: "Bearer " + CFG.supabaseKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ p_unit: UNO, p_ex: ex, p_responses: {} }),
-        });
-        if (!r.ok) throw 0;
-        const j = await r.json();
+        const { data: j, error } = await RGN.sb.rpc("check_answers", { p_unit: UNO, p_ex: ex, p_responses: {} });
+        if (error) throw error;
         A[ex] = j.items || {};
         return true;
       } catch (e) { return false; }
@@ -330,7 +325,14 @@
   slideEl.addEventListener("touchstart", (e) => { if (!e.target.closest(".pl,.pr,.scroll")) sx = e.touches[0].clientX; }, { passive: true });
   slideEl.addEventListener("touchend", (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 80) dx < 0 ? next() : show(cur - 1); });
 
-  /* ---------- start ---------- */
+  /* ---------- start (teacher only) ---------- */
+  (async () => {
+    if (!window.RGN) { slideEl.innerHTML = `<div class="sl center"><div class="h1">Could not load. Check the internet connection.</div></div>`; return; }
+    const who = await RGN.requireLogin();
+    if (who.role !== "teacher") { slideEl.innerHTML = `<div class="sl center"><div class="h1">The smartboard lesson is for the teacher only.</div><p class="sub"><a href="./">Back to your homepage</a></p></div>`; $("#uname").textContent = "RGN_IELTS"; return; }
+    start();
+  })();
+  function start() {
   fetch(`data/units/unit${PAD}.json`).then((r) => r.json()).then((d) => {
     U = d;
     const c = U.colors || {};
@@ -346,4 +348,5 @@
     show(n ? n - 1 : 0);
     loadAnswers(["1A", "1B", "1C", "1D", "1E", "2A", "2B", "3", "5", "6A"]).then(() => { Object.keys(rendered).forEach((k) => { if (slides[k].guide) delete rendered[k]; }); show(cur); });
   }).catch(() => { $("#slide").innerHTML = `<div class="sl center"><div class="h1">Unit ${UNO} is not available yet.</div></div>`; });
+  }
 })();

@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=8">
+<link rel="stylesheet" href="assets/css/app.css?v=9">
 <style>
   .lcard{max-width:400px;margin:48px auto;border:1px solid var(--line);border-radius:18px;padding:26px 24px;box-shadow:var(--shadow);background:#fff}
   .lcard h1{margin:0 0 4px;font-size:26px}
@@ -22,7 +22,7 @@
 <main class="wrap">
   <form class="lcard" id="f" autocomplete="on">
     <h1>Log in</h1>
-    <p>Use the username and password from your login slip.</p>
+    <p>Welcome to RGN_IELTS. Use the username and password from your login slip.</p>
     <label for="u">Username</label>
     <input class="line" id="u" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
     <label for="p">Password</label>
@@ -32,12 +32,12 @@
   </form>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/config.js?v=8"></script>
-<script src="assets/js/auth.js?v=8"></script>
-<script src="assets/js/menu.js?v=8"></script>
+<script src="assets/js/config.js?v=9"></script>
+<script src="assets/js/auth.js?v=9"></script>
+<script src="assets/js/menu.js?v=9"></script>
 <script>
   const next = new URLSearchParams(location.search).get("next");
-  const go = (who) => location.replace(next && /^[\w\-]+\.html(\?[\w=&]*)?(#[\w=\-]*)?$/.test(next) ? next : who.role === "teacher" ? "teacher.html" : "./");
+  const go = (who) => location.replace(next && /^[\w\-]+\.html(\?[\w=&\-]*)?(#[\w=\-]*)?$/.test(next) ? next : who.role === "teacher" ? "teacher.html" : "./");
   RGN.me().then((who) => { if (who.user && who.role) go(who); });
   document.getElementById("show").onclick = (e) => { const p = document.getElementById("p"); p.type = p.type === "password" ? "text" : "password"; e.target.textContent = p.type === "password" ? "Show" : "Hide"; };
   document.getElementById("f").addEventListener("submit", async (e) => {

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RGN_IELTS · IELTS Lexical Resource</title>
+<title>RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=8">
+<link rel="stylesheet" href="assets/css/app.css?v=9">
 <style>
   .ugrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:8px 0 30px}
   .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:#fff;box-shadow:var(--shadow)}
@@ -15,45 +15,67 @@
   .ucard .t{font-weight:700}
   .ucard .s{font-size:12.5px;color:var(--muted)}
   .ucard.off{opacity:.55;box-shadow:none;pointer-events:none}
+  .panel{border:1px solid var(--line);border-radius:18px;padding:18px;margin:16px 0;background:#fff;box-shadow:var(--shadow)}
+  .panel h2{margin:0 0 4px;font-size:20px;display:flex;align-items:center;gap:10px}
+  .panel h2 .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--acc-soft);font-size:18px}
+  .panel .sub{margin:0 0 12px;color:var(--muted);font-size:14px}
+  .fgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+  .rank{width:100%;border-collapse:collapse;font-size:15px}
+  .rank td{padding:10px 8px;border-bottom:1px solid var(--line)}
+  .rank td.r{width:44px;font-weight:800;font-size:17px;text-align:center}
+  .rank tr.me td{background:var(--acc-soft);font-weight:700}
+  .rank .barw{width:40%}
+  .rank .rb{height:8px;background:var(--line);border-radius:8px;overflow:hidden}
+  .rank .rb i{display:block;height:100%;background:var(--ok)}
+  .rank td.p{width:60px;text-align:right;font-weight:800}
+  .ulinks{display:flex;gap:8px;margin-top:4px;font-size:12.5px}
+  .ulinks a{color:var(--sec);font-weight:700}
+  @media (min-width:900px){ .two-col{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start} .two-col .panel{margin:16px 0 0} }
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
-<main class="wrap">
-  <section class="hero"><div class="kick">Band 6.0 → 7.0+</div><h1>IELTS Lexical Resource<span>.</span></h1>
-    <p>21 topic units with vocabulary, language chunks, reading, writing and speaking practice. Your answers are checked instantly.</p></section>
-  <div id="mine"></div>
-  <div class="part">Units</div>
-  <div class="ugrid" id="units"></div>
-  <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS</div>
-</main>
-
-<script src="assets/js/config.js?v=8"></script>
+<main class="wrap" id="home"><div class="loading">Loading…</div></main>
+<script src="assets/js/config.js?v=9"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=8"></script>
-<script src="assets/js/hw.js?v=8"></script>
-<script src="assets/js/menu.js?v=8"></script>
+<script src="assets/js/auth.js?v=9"></script>
+<script src="assets/js/hw.js?v=9"></script>
+<script src="assets/js/menu.js?v=9"></script>
 <script>
-let IDX = null;
-const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-fetch("data/units/index.json").then(r => r.json()).then(d => {
-  IDX = d;
-  document.getElementById("units").innerHTML = d.units.map(u => {
-    const live = d.live.includes(u.no);
-    return `<a class="ucard${live ? "" : " off"}" href="${live ? "unit.html?u=" + u.no : "#"}">
-      <span class="num" style="background:${u.acc}">${String(u.no).padStart(2, "0")}</span>
-      <div><div class="t">${u.topic}</div><div class="s">${live ? "Open unit" : "Coming soon"}</div></div></a>`;
-  }).join("");
-  mine();
-});
+(async function () {
+  const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const home = document.getElementById("home");
+  if (!window.RGN) { home.innerHTML = `<div class="loading">Could not load the site. Check your internet connection and refresh.</div>`; return; }
+  const who = await RGN.requireLogin();
+  const IDX = await fetch("data/units/index.json").then((r) => r.json());
+  const live = IDX.units.filter((u) => IDX.live.includes(u.no));
+  const foot = `<div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS</div>`;
 
-async function mine() {
-  const box = document.getElementById("mine");
-  if (!window.RGN) return;
-  const who = await RGN.me().catch(() => ({}));
-  if (!who.user) { box.innerHTML = `<div class="hwbanner"><div><b>Students:</b> log in to see your homework and save your results.</div><a class="btn" href="login.html">Log in</a></div>`; return; }
-  if (who.role === "teacher") { box.innerHTML = `<div class="hwbanner"><div><b>Signed in as the teacher.</b></div><a class="btn" href="teacher.html">Teacher area</a></div>`; return; }
-  if (who.role !== "student") return;
+  /* ---------- teacher ---------- */
+  if (who.role === "teacher") {
+    home.innerHTML = `<section class="hero"><div class="kick">Teacher</div><h1>Welcome back<span>.</span></h1>
+        <p>Manage groups and homework in the teacher area, or open any unit and its smartboard lesson.</p>
+        <div class="chips"><a class="chip fill" href="teacher.html">Teacher area →</a></div></section>
+      <div class="part">Units</div>
+      <div class="ugrid">${IDX.units.map((u) => { const on = IDX.live.includes(u.no); return `<div class="ucard${on ? "" : " off"}">
+        <span class="num" style="background:${u.acc}">${String(u.no).padStart(2, "0")}</span><div><div class="t">${u.topic}</div>
+        ${on ? `<div class="ulinks"><a href="unit.html?u=${u.no}">Student page</a><a href="lesson.html?u=${u.no}">Smartboard lesson</a></div>` : `<div class="s">Coming soon</div>`}</div></div>`; }).join("")}</div>${foot}`;
+    return;
+  }
+
+  /* ---------- student ---------- */
+  const first = String(who.name || "").split(/\s+/)[0];
+  home.innerHTML = `<section class="hero"><div class="kick">${esc(who.student && who.student.groups ? who.student.groups.name : "")}</div><h1>Hello, ${esc(first)}<span>.</span></h1>
+      <p>Here is your homework, your flashcards and your class rank.</p></section>
+    <div class="two-col">
+      <div class="panel"><h2><span class="ic">📝</span>Current homework</h2><p class="sub">Finish each one before its deadline.</p><div id="hw"><p class="msg">Loading…</p></div></div>
+      <div class="panel"><h2><span class="ic">🏆</span>Class rank</h2><p class="sub">Ranked by how much of the homework each student has completed.</p><div id="rank"><p class="msg">Loading…</p></div></div>
+    </div>
+    <div class="panel"><h2><span class="ic">🃏</span>Flashcards</h2><p class="sub">Revise the words and chunks of each unit. Tap a card to flip it.</p>
+      <div class="fgrid">${live.map((u) => `<a class="ucard" href="flashcards.html?u=${u.no}"><span class="num" style="background:${u.acc}">${String(u.no).padStart(2, "0")}</span><div><div class="t">${esc(u.topic)}</div><div class="s">Words &amp; chunks</div></div></a>`).join("")}</div></div>
+    <p class="msg" style="text-align:center;margin-top:18px">All units are in the ☰ menu at the top left.</p>${foot}`;
+
+  // homework
   const since = new Date(Date.now() - 21 * 864e5).toISOString();
   const { data: list } = await RGN.sb.from("assignments").select("*").gte("due_at", since).order("due_at");
   const ids = (list || []).map((a) => a.id);
@@ -69,12 +91,23 @@ async function mine() {
     (w.data || []).filter((x) => x.assignment_id === a.id && x.submitted_at).forEach((x) => { done.add("w:" + x.task); if (!last || x.submitted_at > last) last = x.submitted_at; });
     const st = HW.status(a, reqs, done, last);
     const u = IDX.units.find((x) => x.no === a.unit) || { acc: "#888", topic: "" };
-    return `<a class="hwcard" href="unit.html?u=${a.unit}&hw=${a.id}"><span class="num" style="background:${u.acc}">${String(a.unit).padStart(2, "0")}</span>
+    return { st, html: `<a class="hwcard" href="unit.html?u=${a.unit}&hw=${a.id}"><span class="num" style="background:${u.acc}">${String(a.unit).padStart(2, "0")}</span>
       <div><div class="t">Unit ${a.unit} · ${esc(u.topic)}</div><div class="s">${a.sections.map((x) => HW.short[x] || x).join(" · ")}<br>Due ${HW.fmtDue(a.due_at)}</div></div>
-      <span class="st ${st.code}">${st.label}</span></a>`;
+      <span class="st ${st.code}">${st.label}</span></a>` };
   }));
-  box.innerHTML = `<div class="part">My homework · ${esc(who.name)}</div>${cards.length ? `<div class="hwlist">${cards.join("")}</div>` : `<p class="msg">No homework right now. Well done!</p>`}`;
-}
+  const open = cards.filter((c) => ["new", "progress", "overdue"].includes(c.st.code));
+  const finished = cards.filter((c) => ["done", "late"].includes(c.st.code));
+  document.getElementById("hw").innerHTML = (open.length ? `<div class="hwlist">${open.map((c) => c.html).join("")}</div>` : `<p class="msg">No homework to do right now. Well done!</p>`) +
+    (finished.length ? `<div class="part" style="margin-top:18px">Finished</div><div class="hwlist">${finished.map((c) => c.html).join("")}</div>` : "");
+
+  // class rank
+  const { data: rk, error: re } = await RGN.sb.rpc("class_rank");
+  const medal = (r) => (r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : r);
+  document.getElementById("rank").innerHTML = re ? `<p class="msg err">Could not load the class rank.</p>` :
+    !rk || !rk.length || !rk[0].total ? `<p class="msg">The rank starts when your teacher sets the first homework.</p>` :
+    `<table class="rank">${rk.map((r) => `<tr class="${r.is_me ? "me" : ""}"><td class="r">${medal(r.rank)}</td><td>${esc(r.name)}${r.is_me ? " (you)" : ""}</td>
+      <td class="barw"><div class="rb"><i style="width:${r.pct}%"></i></div></td><td class="p">${r.pct}%</td></tr>`).join("")}</table>`;
+})();
 </script>
 </body>
 </html>

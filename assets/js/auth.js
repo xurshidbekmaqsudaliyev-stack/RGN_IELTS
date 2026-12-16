@@ -46,5 +46,14 @@
     return j;
   }
 
-  window.RGN = { sb, me, signIn, signOut, token, teacherAction, DOMAIN };
+  /* send visitors who are not logged in to the login page; optionally require the teacher */
+  async function requireLogin(role) {
+    const who = await me();
+    const here = location.pathname.split("/").pop() + location.search + location.hash;
+    if (!who.user || !who.role) { location.replace("login.html?next=" + encodeURIComponent(here || "index.html")); return new Promise(() => {}); }
+    if (role && who.role !== role) return null;
+    return who;
+  }
+
+  window.RGN = { sb, me, signIn, signOut, token, teacherAction, requireLogin, DOMAIN };
 })();

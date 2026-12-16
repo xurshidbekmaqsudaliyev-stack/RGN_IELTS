@@ -30,6 +30,10 @@
     ]);
     if (g.error || s.error || a.error) throw new Error((g.error || s.error || a.error).message);
     groups = g.data; students = s.data; assignments = a.data;
+    for (const x of assignments.filter((x) => !x.reqs || !x.reqs.length)) {
+      const reqs = HW.req(await HW.unitData(x.unit), x.sections).map((r) => r.key);
+      await sb.from("assignments").update({ reqs }).eq("id", x.id); x.reqs = reqs;
+    }
     liveUnits = idx.units.filter((u) => idx.live.includes(u.no));
   }
   const unitName = (n) => { const u = liveUnits.find((x) => x.no === n); return u ? `Unit ${n} · ${u.topic}` : `Unit ${n}`; };
@@ -121,7 +125,8 @@
       if (isNaN(due)) { m.className = "msg err"; m.textContent = "Check the date and time."; return; }
       const unit = +$("#hwu").value;
       t.disabled = true; m.className = "msg"; m.textContent = "Saving…";
-      const { error } = await sb.from("assignments").insert({ group_id: $("#hwg").value, unit, sections: secs, title: unitName(unit), due_at: due.toISOString(), allow_late: $("#hwlate").checked });
+      const reqs = HW.req(await HW.unitData(unit), secs).map((r) => r.key);
+      const { error } = await sb.from("assignments").insert({ group_id: $("#hwg").value, unit, sections: secs, reqs, title: unitName(unit), due_at: due.toISOString(), allow_late: $("#hwlate").checked });
       if (error) { t.disabled = false; m.className = "msg err"; m.textContent = error.message; return; }
       await load(); render();
       const mm = $("#hwmsg"); if (mm) { mm.className = "msg"; mm.textContent = "Homework set ✓"; }
