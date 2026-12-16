@@ -288,3 +288,6 @@ mark.ev.flash{animation:flash 1.2s ease 2}
 }
 body.rx-on .top .wrap{max-width:none}
 @media (max-width:860px){ .rx-left .passage p{text-align:left;hyphens:manual} .rx-left .passage{font-size:16px} .rx-left .passage h3{font-size:20px} }
+
+.mwho{padding:10px 16px;font-size:13.5px;color:var(--muted);border-bottom:1px solid var(--line)}
+.mwho b{color:var(--ink)}

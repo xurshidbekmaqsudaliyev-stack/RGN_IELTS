@@ -9,7 +9,7 @@
     <nav class="mdrawer" aria-label="Units" aria-hidden="true">
       <div class="mhead"><a href="./" class="mbrand">RGN_IELTS<small>IELTS Lexical Resource</small></a>
         <button class="mclose" aria-label="Close menu">✕</button></div>
-      <a class="mhome" href="./">⌂ Home</a>
+      <a class="mhome" href="./">⌂ Home</a><div class="macct"></div>
       <div class="mpart">Units</div><div class="mlist">Loading…</div></nav>`;
   document.body.appendChild(drawer);
   const shade = drawer.querySelector(".mshade"), nav = drawer.querySelector(".mdrawer"), list = drawer.querySelector(".mlist");
@@ -48,6 +48,19 @@
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && open) setOpen(false); });
   window.addEventListener("popstate", () => open && setOpen(false));
+
+  async function account() {
+    const box = drawer.querySelector(".macct");
+    if (!window.RGN) { box.innerHTML = `<a class="mhome" href="login.html">→ Log in</a>`; return; }
+    try {
+      const who = await window.RGN.me();
+      if (!who.user) { box.innerHTML = `<a class="mhome" href="login.html">→ Log in</a>`; return; }
+      box.innerHTML = `<div class="mwho">Signed in as <b></b></div>${who.role === "teacher" ? `<a class="mhome" href="teacher.html">✎ Teacher area</a>` : ""}<a class="mhome" href="#" data-logout>⎋ Log out</a>`;
+      box.querySelector(".mwho b").textContent = who.name + (who.student ? " (" + who.student.username + ")" : "");
+      box.querySelector("[data-logout]").onclick = async (e) => { e.preventDefault(); await window.RGN.signOut(); location.href = "./"; };
+    } catch (e) { box.innerHTML = ""; }
+  }
+  account();
 
   fetch("data/units/index.json").then((r) => r.json()).then((d) => { data = d; render(); }).catch(() => (list.textContent = "Could not load the units."));
 })();
