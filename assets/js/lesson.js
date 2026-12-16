@@ -104,18 +104,25 @@
 
     // 1 · vocabulary
     secTitle(S1);
-    const all = S1.vocab.flatMap((g) => g.items.map((v) => Object.assign({ g: g.group }, v)));
-    add(S1.title, "All words", `<div class="sl"><div class="kick">Section 01 · Overview</div><div class="h1">${all.length} words for this unit</div><p class="sub">Which ones do you already know?</p>
-      <div class="wgrid">${all.map((v) => `<div><small>${v.g.toUpperCase()}</small>${v.w}</div>`).join("")}</div></div>`);
-    all.forEach((v, i) => add(S1.title, `${i + 1}. ${v.w}`, `<div class="sl"><div class="word"><div class="grp">${v.g} · ${i + 1} / ${all.length}</div>
-      <div class="w"><b>${v.w}</b><span class="ipa">${v.ipa}</span><button class="say" data-say="${esc(v.w)}" aria-label="Listen">🔊</button></div>
-      <div class="wd">${v.d}</div><div class="we">${v.e}</div><div><span class="wc">+ ${v.c}</span></div></div></div>`));
+    // all the words on one scrolling page, like the worksheet table (scroll, or ↓ / ↑; tap a row to highlight it)
+    let vn = 0;
+    const vrows = S1.vocab.map((g) => `<tbody><tr class="vg"><td colspan="4">${g.group} · ${g.items.length}</td></tr>${g.items.map((v) => `<tr class="vr">
+        <td class="vn">${++vn}</td>
+        <td class="vw"><b>${v.w}</b><button class="say" data-say="${esc(v.w)}" aria-label="Listen">🔊</button><span class="ipa">${v.ipa}</span><span class="vc">+ ${v.c}</span></td>
+        <td class="vd">${v.d}</td><td class="ve">${v.e}</td></tr>`).join("")}</tbody>`).join("");
+    add(S1.title, "All words", `<div class="sl vsl"><div class="vhead"><div><div class="kick">Section 01 · Advanced Vocabulary</div><div class="h1">${vn} words for this unit</div></div>
+      <div class="vtip">Scroll, or press ↓ / ↑ · tap a row to highlight it</div></div>
+      <div class="vscroll"><table class="vtab"><thead><tr><th>#</th><th>Word</th><th>Definition</th><th>Example</th></tr></thead>${vrows}</table></div></div>`);
     (S1.exercises || []).forEach((e) => exSlide(S1.title, e));
 
     // 2 · chunks
     secTitle(S2);
-    S2.chunks.forEach((g) => add(S2.title, g.group, `<div class="sl"><div class="kick">Section 02 · Chunks</div><div class="h1">${g.group}</div>
-      <div class="scroll"><table class="ctab"><tr class="hd"><td>Chunk</td><td>Meaning</td><td>Example</td></tr>${g.items.map((c) => `<tr><td class="c">${c.c}</td><td class="m">${c.m}</td><td class="e">${c.e}</td></tr>`).join("")}</table></div></div>`));
+    let cn = 0;
+    const crows = S2.chunks.map((g) => `<tbody><tr class="vg"><td colspan="4">${g.group} · ${g.items.length}</td></tr>${g.items.map((c) => `<tr class="vr">
+        <td class="vn">${++cn}</td><td class="vw"><b>${c.c}</b></td><td class="vd">${c.m}</td><td class="ve">${c.e}</td></tr>`).join("")}</tbody>`).join("");
+    add(S2.title, "All chunks", `<div class="sl vsl"><div class="vhead"><div><div class="kick">Section 02 · Advanced Language Chunks</div><div class="h1">${cn} chunks for this unit</div></div>
+      <div class="vtip">Scroll, or press ↓ / ↑ · tap a row to highlight it</div></div>
+      <div class="vscroll"><table class="vtab ch"><thead><tr><th>#</th><th>Chunk</th><th>Meaning / function</th><th>Example</th></tr></thead>${crows}</table></div></div>`);
     (S2.exercises || []).forEach((e) => exSlide(S2.title, e));
 
     // 3 · writing task 2
@@ -383,6 +390,8 @@
   document.addEventListener("keydown", (e) => {
     if (e.target.matches && e.target.matches("input,textarea")) { if (e.key === "Enter" && together) { e.preventDefault(); const all = $$(".tgi", slideEl); const n = all[all.indexOf(e.target) + 1]; if (n) n.focus(); else checkSlide(); } return; }
     const k = e.key;
+    const vs = $(".vscroll", slideEl);
+    if (vs && (k === "ArrowDown" || k === "ArrowUp")) { e.preventDefault(); vs.scrollBy({ top: (k === "ArrowDown" ? 1 : -1) * vs.clientHeight * 0.45, behavior: "smooth" }); return; }
     if (["ArrowRight", "PageDown", " ", "Enter", "ArrowDown"].includes(k)) { e.preventDefault(); next(); }
     else if (["ArrowLeft", "PageUp", "Backspace", "ArrowUp"].includes(k)) { e.preventDefault(); show(cur - 1); }
     else if (k === "Home") show(0); else if (k === "End") show(slides.length - 1);
@@ -408,6 +417,7 @@
     const r = t.closest(".rv"); if (r) { reveal(r); show2(); return; }
     if (t.closest("#next")) return goNext();
     if (t.closest("#rev")) return revealOne();
+    const vr = t.closest(".vtab tr.vr"); if (vr && !t.closest("[data-say]")) { const on = vr.classList.contains("cur"); $$(".vtab tr.cur", slideEl).forEach((x) => x.classList.remove("cur")); if (!on) vr.classList.add("cur"); return; }
     if (t.closest("#prev")) return show(cur - 1);
     if (t.closest("#all")) return revealAll();
     if (t.closest("#fs")) return fullscreen();
