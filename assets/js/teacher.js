@@ -7,7 +7,8 @@
   const main = $("#main");
   const SITE = location.origin + location.pathname.replace(/teacher\.html.*$/, "");
   const sb = RGN.sb;
-  let groups = [], students = [], assignments = [], liveUnits = [], tab = "groups";
+  let groups = [], students = [], assignments = [], liveUnits = [], tab = "groups", hwMode = "unit", picked = [];
+  const MAXB = 50 * 1048576;
 
   $("#logout").onclick = async () => { await RGN.signOut(); location.href = "login.html"; };
 
@@ -30,7 +31,7 @@
     ]);
     if (g.error || s.error || a.error) throw new Error((g.error || s.error || a.error).message);
     groups = g.data; students = s.data; assignments = a.data;
-    for (const x of assignments.filter((x) => !x.reqs || !x.reqs.length)) {
+    for (const x of assignments.filter((x) => x.kind !== "extra" && (!x.reqs || !x.reqs.length))) {
       const reqs = HW.req(await HW.unitData(x.unit), x.sections).map((r) => r.key);
       await sb.from("assignments").update({ reqs }).eq("id", x.id); x.reqs = reqs;
     }
@@ -39,7 +40,7 @@
   const unitName = (n) => { const u = liveUnits.find((x) => x.no === n); return u ? `Unit ${n} · ${u.topic}` : `Unit ${n}`; };
 
   function tabsHtml() {
-    return `<div class="tabs"><button data-tab="groups" class="${tab === "groups" ? "on" : ""}">Groups &amp; students</button><button data-tab="hw" class="${tab === "hw" ? "on" : ""}">Homework</button><button disabled title="Coming next">Dashboard (next)</button></div>`;
+    return `<div class="tabs"><button data-tab="groups" class="${tab === "groups" ? "on" : ""}">Groups &amp; students</button><button data-tab="hw" class="${tab === "hw" ? "on" : ""}">Homework</button><button data-tab="dash" class="${tab === "dash" ? "on" : ""}">Dashboard</button></div>`;
   }
 
   function renderHw() {
@@ -48,25 +49,29 @@
     const card = (a) => {
       const g = groups.find((x) => x.id === a.group_id);
       const past = new Date(a.due_at).getTime() < now;
-      return `<div class="gcard"><div class="row"><h3 style="font-size:18px">${esc(unitName(a.unit))}</h3><span class="chip">${esc(g ? g.name : "")}</span>
+      const ex = a.kind === "extra";
+      return `<div class="gcard"><div class="row"><h3 style="font-size:18px">${ex ? "📎 " + esc(a.title) : esc(unitName(a.unit))}</h3><span class="chip">${esc(g ? g.name : "")}</span>
           <span class="chip ${past ? "" : "fill"}">${past ? "Closed" : "Due"} ${HW.fmtDue(a.due_at)}</span>${a.allow_late ? "" : `<span class="chip">No late work</span>`}
-          <button class="small-btn danger" style="margin-left:auto" data-hwdel="${a.id}">Delete</button></div>
-        <div class="chips" style="margin:10px 0 0">${a.sections.map((x) => `<span class="chip">${esc(HW.short[x] || x)}</span>`).join("")}</div></div>`;
+          <span style="margin-left:auto;display:flex;gap:6px">${ex ? `<a class="small-btn" href="extra.html?hw=${a.id}" style="text-decoration:none">Preview</a>` : ""}<button class="small-btn danger" data-hwdel="${a.id}">Delete</button></span></div>
+        <div class="chips" style="margin:10px 0 0">${ex ? (a.files || []).map((f) => `<span class="chip">${(HW.FILE[f.type] || HW.FILE.other).icon} ${esc(HW.pretty(f))}</span>`).join("") : a.sections.map((x) => `<span class="chip">${esc(HW.short[x] || x)}</span>`).join("")}</div>
+        ${ex && a.note ? `<p class="msg" style="margin:8px 0 0;white-space:pre-wrap">${esc(a.note)}</p>` : ""}</div>`;
     };
     const up = assignments.filter((a) => new Date(a.due_at).getTime() >= now).sort((x, y) => new Date(x.due_at) - new Date(y.due_at));
     const past = assignments.filter((a) => new Date(a.due_at).getTime() < now);
     main.innerHTML = `
-      <section class="shead"><div class="kick">Teacher area</div><h2>Homework</h2><p>Choose a group, a unit, the sections and a deadline. It appears straight away on each student's homepage.</p></section>
+      <section class="shead"><div class="kick">Teacher area</div><h2>Homework</h2><p>Set unit homework from the course, or extra homework from your own files: interactive listening and reading tests, audio, PDFs and documents. It appears straight away on each student's homepage.</p></section>
       ${tabsHtml()}
-      <div class="gcard" id="hwform"><h3>Set new homework</h3>
+      <div class="gcard" id="hwform"><div class="row"><h3>Set new homework</h3>
+          <div class="seg" style="margin-left:auto"><button data-mode="unit" class="${hwMode === "unit" ? "on" : ""}">Unit homework</button><button data-mode="extra" class="${hwMode === "extra" ? "on" : ""}">Extra homework (files)</button></div></div>
         <div class="plan two" style="margin-top:8px">
           <div><label class="msg" style="font-weight:700">Group</label><select id="hwg">${groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select></div>
-          <div><label class="msg" style="font-weight:700">Unit</label><select id="hwu">${liveUnits.map((u) => `<option value="${u.no}">Unit ${u.no} · ${esc(u.topic)}</option>`).join("")}</select></div>
+          ${hwMode === "unit" ? `<div><label class="msg" style="font-weight:700">Unit</label><select id="hwu">${liveUnits.map((u) => `<option value="${u.no}">Unit ${u.no} · ${esc(u.topic)}</option>`).join("")}</select></div>`
+            : `<div><label class="msg" style="font-weight:700">Title</label><input class="line" id="hwtitle" placeholder="e.g. Listening Test 3 + Reading: Taste buds"></div>`}
           <div><label class="msg" style="font-weight:700">Deadline date</label><input class="line" type="date" id="hwd" value="${iso}"></div>
           <div><label class="msg" style="font-weight:700">Deadline time</label><input class="line" type="time" id="hwt" value="23:59"></div>
         </div>
-        <label class="msg" style="font-weight:700;display:block;margin:14px 0 6px">Sections</label>
-        <div class="checks">${HW.SECTIONS.map((x) => `<label><input type="checkbox" value="${x.id}"${x.def ? " checked" : ""}> ${x.title}</label>`).join("")}</div>
+        ${hwMode === "unit" ? `<label class="msg" style="font-weight:700;display:block;margin:14px 0 6px">Sections</label>
+        <div class="checks">${HW.SECTIONS.map((x) => `<label><input type="checkbox" value="${x.id}"${x.def ? " checked" : ""}> ${x.title}</label>`).join("")}</div>` : extraFields()}
         <label class="checks" style="margin-top:12px"><label><input type="checkbox" id="hwlate" checked> Accept late work (marked "Late")</label></label>
         <div class="actions"><button class="btn" id="hwadd">Set homework</button><span class="msg" id="hwmsg"></span></div></div>
       ${up.length ? `<div class="part">Current homework</div>${up.map(card).join("")}` : ""}
@@ -74,8 +79,65 @@
       ${!assignments.length ? `<p class="msg">No homework set yet.</p>` : ""}`;
   }
 
+  function extraFields() {
+    return `<label class="msg" style="font-weight:700;display:block;margin:14px 0 6px">Instructions for students (optional)</label>
+      <textarea id="hwnote" rows="3" placeholder="e.g. Do the listening in one go, without pausing. Then do the reading in 20 minutes."></textarea>
+      <label class="msg" style="font-weight:700;display:block;margin:14px 0 6px">Files</label>
+      <div class="drop" id="drop"><b>Choose files</b> or drop them here<br><span class="msg">Interactive HTML tests, audio (MP3), PDF, Word, PowerPoint, pictures · up to 50 MB each</span>
+        <input type="file" id="hwfiles" multiple accept=".html,.htm,.mp3,.m4a,.wav,.ogg,.aac,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.txt,.rtf,.png,.jpg,.jpeg,.gif,.webp"></div>
+      <div id="picked">${pickedHtml()}</div>`;
+  }
+  function pickedHtml() {
+    if (!picked.length) return "";
+    const meta = picked.map((f) => ({ name: f.name, type: HW.fileType(f.name, f.type) }));
+    HW.markReqs(meta);
+    return `<div class="flist">${picked.map((f, i) => { const m = meta[i], T = HW.FILE[m.type];
+      return `<div class="fitem" style="padding:10px 12px"><span class="ic">${T.icon}</span><div style="flex:1;min-width:160px"><div class="t">${esc(f.name)}</div>
+        <div class="s">${T.label} · ${HW.fmtSize(f.size)}${f.size > MAXB ? ` · <b style="color:var(--bad)">too big (max 50 MB)</b>` : ""} · ${m.req ? (m.type === "html" ? "score is recorded" : "student marks it done") : "plays at the top of the test"}</div></div>
+        <button class="small-btn danger" data-unpick="${i}">Remove</button></div>`; }).join("")}</div>`;
+  }
+  function addPicked(list) {
+    for (const f of list) if (!picked.some((p) => p.name === f.name && p.size === f.size)) picked.push(f);
+    const box = $("#picked"); if (box) box.innerHTML = pickedHtml();
+  }
+  const safeName = (n) => n.normalize("NFKD").replace(/[^\w.\-]+/g, "_").replace(/_+/g, "_").slice(-80);
+
+  async function addExtra(t, m) {
+    const gid = $("#hwg").value, title = $("#hwtitle").value.trim(), d = $("#hwd").value, tm = $("#hwt").value || "23:59";
+    const err = (x) => { m.className = "msg err"; m.textContent = x; };
+    if (!groups.length) return err("Create a group first.");
+    if (!title) return err("Give the homework a title.");
+    if (!picked.length) return err("Choose at least one file.");
+    if (picked.some((f) => f.size > MAXB)) return err("One of the files is bigger than 50 MB. Remove it or make it smaller.");
+    const due = new Date(`${d}T${tm}:00`);
+    if (!d || isNaN(due)) return err("Check the deadline date and time.");
+    const id = crypto.randomUUID(), done = [], files = [];
+    t.disabled = true;
+    try {
+      for (let i = 0; i < picked.length; i++) {
+        const f = picked[i], path = `${gid}/${id}/${i}-${safeName(f.name)}`;
+        m.className = "msg"; m.textContent = `Uploading ${i + 1} of ${picked.length}: ${f.name}…`;
+        const type = HW.fileType(f.name, f.type);
+        const { error } = await sb.storage.from("homework").upload(path, f, { contentType: f.type || (type === "html" ? "text/html" : "application/octet-stream"), upsert: false });
+        if (error) throw new Error(`${f.name}: ${error.message}`);
+        done.push(path);
+        files.push({ path, name: f.name, type, size: f.size });
+      }
+      const reqs = HW.markReqs(files);
+      const { error } = await sb.from("assignments").insert({ id, group_id: gid, kind: "extra", unit: null, sections: [], reqs, files, title, note: $("#hwnote").value.trim(), due_at: due.toISOString(), allow_late: $("#hwlate").checked });
+      if (error) throw new Error(error.message);
+    } catch (e) {
+      if (done.length) await sb.storage.from("homework").remove(done);
+      t.disabled = false; return err("Not saved: " + e.message);
+    }
+    picked = [];
+    await load(); render();
+    const mm = $("#hwmsg"); if (mm) { mm.className = "msg"; mm.textContent = "Homework set ✓"; }
+  }
+
   function render() {
     if (tab === "hw") return renderHw();
+    if (tab === "dash") return Dash.render(main, () => ({ groups, students, assignments, liveUnits, unitName, tabsHtml, esc }), load);
     main.innerHTML = `
       <section class="shead"><div class="kick">Teacher area</div><h2>Groups and students</h2>
         <p>Create a group, add your students, then print their login slips. Passwords are shown only once, when you create or reset them.</p></section>
@@ -115,6 +177,9 @@
   main.addEventListener("click", async (e) => {
     const t = e.target;
     const tb = t.closest("[data-tab]"); if (tb) { tab = tb.dataset.tab; render(); return; }
+    const md = t.closest("[data-mode]"); if (md) { hwMode = md.dataset.mode; renderHw(); return; }
+    if (t.matches("[data-unpick]")) { picked.splice(+t.dataset.unpick, 1); $("#picked").innerHTML = pickedHtml(); return; }
+    if (t.id === "hwadd" && hwMode === "extra") { await addExtra(t, $("#hwmsg")); return; }
     if (t.id === "hwadd") {
       const m = $("#hwmsg"), secs = $$("#hwform .checks input[value]:checked").map((x) => x.value);
       const d = $("#hwd").value, tm = $("#hwt").value || "23:59";
@@ -134,8 +199,10 @@
     }
     if (t.matches("[data-hwdel]")) {
       if (!confirm("Delete this homework? Students' results stay saved, but the homework disappears from their list.")) return;
+      const a = assignments.find((x) => x.id === t.dataset.hwdel);
       const { error } = await sb.from("assignments").delete().eq("id", t.dataset.hwdel);
       if (error) { alert(error.message); return; }
+      if (a && a.files && a.files.length) await sb.storage.from("homework").remove(a.files.map((f) => f.path));
       await load(); render(); return;
     }
     if (t.id === "gadd") {
@@ -173,6 +240,11 @@
       catch (err) { alert(err.message); t.disabled = false; }
     }
   });
+
+  main.addEventListener("change", (e) => { if (e.target.id === "hwfiles") { addPicked(Array.from(e.target.files)); e.target.value = ""; } });
+  main.addEventListener("dragover", (e) => { const d = e.target.closest("#drop"); if (d) { e.preventDefault(); d.classList.add("over"); } });
+  main.addEventListener("dragleave", (e) => { const d = e.target.closest("#drop"); if (d) d.classList.remove("over"); });
+  main.addEventListener("drop", (e) => { const d = e.target.closest("#drop"); if (d) { e.preventDefault(); d.classList.remove("over"); addPicked(Array.from(e.dataTransfer.files)); } });
 
   (async () => {
     const who = await RGN.me();

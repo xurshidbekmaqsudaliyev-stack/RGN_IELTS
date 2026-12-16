@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=10">
+<link rel="stylesheet" href="assets/css/app.css?v=13">
 <style>
   .ugrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:8px 0 30px}
   .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:#fff;box-shadow:var(--shadow)}
@@ -36,11 +36,11 @@
 <body>
 <header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
 <main class="wrap" id="home"><div class="loading">Loading…</div></main>
-<script src="assets/js/config.js?v=10"></script>
+<script src="assets/js/config.js?v=13"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=10"></script>
-<script src="assets/js/hw.js?v=10"></script>
-<script src="assets/js/menu.js?v=10"></script>
+<script src="assets/js/auth.js?v=13"></script>
+<script src="assets/js/hw.js?v=13"></script>
+<script src="assets/js/menu.js?v=13"></script>
 <script>
 (async function () {
   const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -59,7 +59,7 @@
       <div class="part">Units</div>
       <div class="ugrid">${IDX.units.map((u) => { const on = IDX.live.includes(u.no); return `<div class="ucard${on ? "" : " off"}">
         <span class="num" style="background:${u.acc}">${String(u.no).padStart(2, "0")}</span><div><div class="t">${u.topic}</div>
-        ${on ? `<div class="ulinks"><a href="unit.html?u=${u.no}">Student page</a><a href="lesson.html?u=${u.no}&v=12">Smartboard lesson</a></div>` : `<div class="s">Coming soon</div>`}</div></div>`; }).join("")}</div>${foot}`;
+        ${on ? `<div class="ulinks"><a href="unit.html?u=${u.no}">Student page</a><a href="lesson.html?u=${u.no}&v=13">Smartboard lesson</a></div>` : `<div class="s">Coming soon</div>`}</div></div>`; }).join("")}</div>${foot}`;
     return;
   }
 
@@ -84,12 +84,17 @@
     RGN.sb.from("writing").select("assignment_id, task, submitted_at").in("assignment_id", ids).eq("student_id", who.user.id),
   ]) : [{ data: [] }, { data: [] }];
   const cards = await Promise.all((list || []).map(async (a) => {
-    const unit = await HW.unitData(a.unit);
-    const reqs = HW.req(unit, a.sections);
+    const reqs = await HW.reqsOf(a);
     const done = new Set(); let last = null;
     (at.data || []).filter((x) => x.assignment_id === a.id).forEach((x) => { done.add(x.ex); if (!last || x.created_at > last) last = x.created_at; });
     (w.data || []).filter((x) => x.assignment_id === a.id && x.submitted_at).forEach((x) => { done.add("w:" + x.task); if (!last || x.submitted_at > last) last = x.submitted_at; });
     const st = HW.status(a, reqs, done, last);
+    if (a.kind === "extra") {
+      const fs = (a.files || []).filter((f) => f.req), ic = fs.some((f) => f.type === "html") ? (a.files.some((f) => f.type === "audio") ? "🎧" : "🖥️") : "📎";
+      return { st, html: `<a class="hwcard" href="extra.html?hw=${a.id}"><span class="num" style="background:#2E6F73;font-size:20px">${ic}</span>
+      <div><div class="t">${esc(a.title)}</div><div class="s">Extra · ${fs.map((f) => esc(HW.FILE[f.type].label)).join(" · ")}<br>Due ${HW.fmtDue(a.due_at)}</div></div>
+      <span class="st ${st.code}">${st.label}</span></a>` };
+    }
     const u = IDX.units.find((x) => x.no === a.unit) || { acc: "#888", topic: "" };
     return { st, html: `<a class="hwcard" href="unit.html?u=${a.unit}&hw=${a.id}"><span class="num" style="background:${u.acc}">${String(a.unit).padStart(2, "0")}</span>
       <div><div class="t">Unit ${a.unit} · ${esc(u.topic)}</div><div class="s">${a.sections.map((x) => HW.short[x] || x).join(" · ")}<br>Due ${HW.fmtDue(a.due_at)}</div></div>

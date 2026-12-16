@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=9">
+<link rel="stylesheet" href="assets/css/app.css?v=13">
 <style>
   .lcard{max-width:400px;margin:48px auto;border:1px solid var(--line);border-radius:18px;padding:26px 24px;box-shadow:var(--shadow);background:#fff}
   .lcard h1{margin:0 0 4px;font-size:26px}
@@ -32,9 +32,9 @@
   </form>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/config.js?v=9"></script>
-<script src="assets/js/auth.js?v=9"></script>
-<script src="assets/js/menu.js?v=9"></script>
+<script src="assets/js/config.js?v=13"></script>
+<script src="assets/js/auth.js?v=13"></script>
+<script src="assets/js/menu.js?v=13"></script>
 <script>
   const next = new URLSearchParams(location.search).get("next");
   const go = (who) => location.replace(next && /^[\w\-]+\.html(\?[\w=&\-]*)?(#[\w=\-]*)?$/.test(next) ? next : who.role === "teacher" ? "teacher.html" : "./");

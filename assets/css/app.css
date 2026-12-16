@@ -305,3 +305,21 @@ body.rx-on .top .wrap{max-width:none}
 .hwcard .t{font-weight:700}.hwcard .s{font-size:13px;color:var(--muted)}
 .hwcard .st{margin-left:auto;font-size:12.5px;font-weight:800;white-space:nowrap;text-align:right}
 .hwcard .st.done{color:var(--ok)}.hwcard .st.overdue{color:var(--bad)}.hwcard .st.late{color:var(--warn)}
+
+/* writing bands */
+.bands{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;font-family:var(--sans)}
+.bands span{display:flex;flex-direction:column;align-items:center;min-width:84px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.bands small{font-size:11px;color:var(--muted);text-align:center;line-height:1.25}
+.bands b{font-size:22px;font-weight:800}
+.bands .ov{background:var(--ink);color:#fff;border-color:var(--ink)}.bands .ov small{color:#C9CED6}
+
+/* extra homework */
+.flist{display:grid;gap:10px;margin:12px 0}
+.fitem{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;box-shadow:var(--shadow);flex-wrap:wrap}
+.fitem .ic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--panel);font-size:22px}
+.fitem .t{font-weight:700;word-break:break-word}.fitem .s{font-size:13px;color:var(--muted)}
+.fitem .go{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fitem .done{color:var(--ok);font-weight:800;font-size:14px}
+.fitem audio{width:100%;margin-top:4px}
+.fitem img{max-width:100%;border-radius:10px;margin-top:6px}
+.note{white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0;font-size:15px}

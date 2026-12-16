@@ -51,5 +51,62 @@
     return units[n] || (units[n] = fetch(`data/units/unit${p}.json`).then((r) => r.json()));
   }
 
-  window.HW = { SECTIONS, short, req, fmtDue, status, unitData };
+  /* ---------- extra homework files ---------- */
+  function fileType(name, mime) {
+    const n = String(name || "").toLowerCase(), m = String(mime || "");
+    if (/\.html?$/.test(n) || m === "text/html") return "html";
+    if (/\.(mp3|m4a|wav|ogg|aac|opus)$/.test(n) || m.startsWith("audio/")) return "audio";
+    if (/\.pdf$/.test(n) || m === "application/pdf") return "pdf";
+    if (/\.(png|jpe?g|gif|webp)$/.test(n) || m.startsWith("image/")) return "image";
+    if (/\.(docx?|pptx?|xlsx?|odt|txt|rtf)$/.test(n)) return "doc";
+    return "other";
+  }
+  const FILE = {
+    html: { icon: "🖥️", label: "Interactive test", verb: "Start" },
+    audio: { icon: "🎧", label: "Audio", verb: "Listen" },
+    pdf: { icon: "📄", label: "PDF", verb: "Open" },
+    image: { icon: "🖼️", label: "Picture", verb: "Open" },
+    doc: { icon: "📝", label: "Document", verb: "Download" },
+    other: { icon: "📎", label: "File", verb: "Download" },
+  };
+  /* audio goes with an interactive test (a listening) when there is one, so it is not a separate task */
+  function markReqs(files) {
+    const hasHtml = files.some((f) => f.type === "html");
+    files.forEach((f, i) => { f.key = "f:" + i; f.req = !(hasHtml && f.type === "audio"); });
+    return files.filter((f) => f.req).map((f) => f.key);
+  }
+  const pretty = (f) => (f.type === "html" ? f.name.replace(/\.html?$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim() : f.name);
+  const fmtSize = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB");
+
+  /* requirements of any homework, as [{key, label}] */
+  async function reqsOf(a) {
+    if (a.kind === "extra") return (a.files || []).filter((f) => f.req).map((f) => ({ key: f.key, label: pretty(f), file: f }));
+    const u = await unitData(a.unit);
+    return req(u, a.sections).map((r) => ({ key: r.key, label: r.key === "w:task1" ? "Writing Task 1" : r.key === "w:task2" ? "Writing Task 2" : r.key === "5" ? "Reading passage" : "Exercise " + r.key }));
+  }
+  const title = (a, units) => {
+    if (a.kind === "extra") return a.title || "Extra homework";
+    const u = units && units.find((x) => x.no === a.unit);
+    return `Unit ${a.unit}${u ? " · " + u.topic : ""}`;
+  };
+
+  /* ---------- writing bands (IELTS: whole band per criterion, overall to the nearest 0.5) ---------- */
+  const crit = (task) => [
+    { k: "tr", t: task === "task1" ? "Task Achievement" : "Task Response" },
+    { k: "cc", t: "Coherence & Cohesion" },
+    { k: "lr", t: "Lexical Resource" },
+    { k: "gra", t: "Grammatical Range & Accuracy" },
+  ];
+  function overall(m) {
+    const v = ["tr", "cc", "lr", "gra"].map((k) => m && m[k]);
+    if (v.some((x) => x == null || x === "")) return null;
+    const avg = v.reduce((s, x) => s + +x, 0) / 4;
+    return Math.round(avg * 2) / 2; // .25 rounds up to .5, .75 up to the next band
+  }
+  function marksHtml(task, m) {
+    if (!m || m.overall == null) return "";
+    return `<div class="bands">${crit(task).map((c) => `<span><small>${c.t}</small><b>${m[c.k]}</b></span>`).join("")}<span class="ov"><small>Overall</small><b>${Number(m.overall).toFixed(1)}</b></span></div>`;
+  }
+
+  window.HW = { SECTIONS, short, req, fmtDue, status, unitData, fileType, FILE, markReqs, fmtSize, pretty, reqsOf, title, crit, overall, marksHtml };
 })();

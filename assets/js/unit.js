@@ -339,7 +339,7 @@
     const row = WROWS[task];
     if (row && row.submitted_at) {
       const m = row.marks || {};
-      const marked = row.marked_at ? `<div class="model" style="margin-top:10px"><h4>Teacher feedback</h4>${Object.keys(m).length ? `<p style="font-family:var(--sans);font-size:15px">${Object.entries(m).map(([k, v]) => `<b>${esc(k)}:</b> ${esc(v)}`).join(" · ")}</p>` : ""}${row.comment ? `<p style="font-family:var(--sans);font-size:15px">${esc(row.comment)}</p>` : ""}</div>` : "";
+      const marked = row.marked_at ? `<div class="model" style="margin-top:10px"><h4>Teacher feedback</h4>${HW.marksHtml(task, m)}${row.comment ? `<p style="font-family:var(--sans);font-size:15px;white-space:pre-wrap">${esc(row.comment)}</p>` : ""}</div>` : "";
       return `<div class="tip" data-sub="${task}">✓ <b>Submitted to your teacher</b> on ${HW.fmtDue(row.submitted_at)}${new Date(row.submitted_at) > new Date(HWA.due_at) ? " · <b>late</b>" : ""}. ${row.marked_at ? "" : "Your teacher will mark it soon."}${marked}</div>`;
     }
     return `<div class="actions" data-sub="${task}"><button class="btn" data-submit="${task}" data-field="${field}">Submit to teacher</button><span class="msg">Homework · due ${HW.fmtDue(HWA.due_at)}</span></div>`;
@@ -651,7 +651,7 @@
     app.innerHTML = topBar("", `Unit ${U.no} · ${U.topic}`, "IELTS Academic · Lexical Resource") + `<main class="wrap">
       <section class="hero"><div class="kick">Unit ${PAD}</div><h1>${U.topic}<span>.</span></h1>
         <p>Band 6.0 → 7.0+ · work through the sections in order, or jump to your homework.</p>
-        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span>${WHO && WHO.role === "teacher" ? `<a class="chip" href="lesson.html?u=${U.no}&v=12" target="_blank" rel="noopener">Smartboard lesson ↗</a>` : ""}</div></section>
+        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span>${WHO && WHO.role === "teacher" ? `<a class="chip" href="lesson.html?u=${U.no}&v=13" target="_blank" rel="noopener">Smartboard lesson ↗</a>` : ""}</div></section>
       ${hwBanner}
       <div class="part">Part 1 · Classwork</div><div class="slist">${U.sections.filter((s) => s.part === 1).map(card).join("")}</div>
       <div class="part">Part 2 · Homework</div><div class="slist">${U.sections.filter((s) => s.part === 2).map(card).join("")}</div>
