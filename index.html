@@ -3,21 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RGN_IELTS</title>
+<title>RGN_IELTS · IELTS Lexical Resource</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
 <style>
-  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fff;color:#1f2430;
-       font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;padding:24px}
-  h1{font-size:clamp(2rem,6vw,3.2rem);margin:0 0 .3em;letter-spacing:-.02em}
-  p{margin:.3em 0;color:#5b6170}
-  .tag{display:inline-block;margin-top:1.2em;padding:.35em .9em;border-radius:999px;background:#eef1f6;font-size:.9rem}
+  .ugrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:8px 0 30px}
+  .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:#fff;box-shadow:var(--shadow)}
+  .ucard .num{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:800}
+  .ucard .t{font-weight:700}
+  .ucard .s{font-size:12.5px;color:var(--muted)}
+  .ucard.off{opacity:.55;box-shadow:none;pointer-events:none}
 </style>
 </head>
 <body>
-  <main>
-    <h1>RGN_IELTS</h1>
-    <p>IELTS Academic · Lexical Resource</p>
-    <p>21 interactive units for Band 6.0 → 7.0+</p>
-    <span class="tag">Coming soon · Designed by Mr. Khurshid</span>
-  </main>
+<header class="top"><div class="wrap"><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
+<main class="wrap">
+  <section class="hero"><div class="kick">Band 6.0 → 7.0+</div><h1>IELTS Lexical Resource<span>.</span></h1>
+    <p>21 topic units with vocabulary, language chunks, reading, writing and speaking practice. Your answers are checked instantly.</p></section>
+  <div class="part">Units</div>
+  <div class="ugrid" id="units"></div>
+  <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS</div>
+</main>
+<script>
+fetch("data/units/index.json").then(r => r.json()).then(d => {
+  document.getElementById("units").innerHTML = d.units.map(u => {
+    const live = d.live.includes(u.no);
+    return `<a class="ucard${live ? "" : " off"}" href="${live ? "unit.html?u=" + u.no : "#"}">
+      <span class="num" style="background:${u.acc}">${String(u.no).padStart(2, "0")}</span>
+      <div><div class="t">${u.topic}</div><div class="s">${live ? "Open unit" : "Coming soon"}</div></div></a>`;
+  }).join("");
+});
+</script>
 </body>
 </html>

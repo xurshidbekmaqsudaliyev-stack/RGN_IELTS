@@ -1,0 +1,553 @@
+/* RGN_IELTS · student unit page
+   Renders a unit from data/units/unitNN.json. Answers are checked by the
+   check_answers() database function, so no answer keys are stored here. */
+(function () {
+  "use strict";
+
+  const CFG = window.RGN_CONFIG;
+  const params = new URLSearchParams(location.search);
+  const UNO = Math.max(1, Math.min(21, parseInt(params.get("u") || "1", 10) || 1));
+  const PAD = String(UNO).padStart(2, "0");
+  const STORE_KEY = "rgn:unit" + PAD;
+  const app = document.getElementById("app");
+  let U = null;
+
+  /* ---------------- storage (kept on this device) ---------------- */
+  let S = { ans: {}, res: {}, first: {}, self: {}, w: {}, bank: {} };
+  try { S = Object.assign(S, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); } catch (e) {}
+  function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
+  const ans = (ex) => (S.ans[ex] = S.ans[ex] || {});
+
+  /* ---------------- helpers ---------------- */
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const $ = (sel, el) => (el || document).querySelector(sel);
+  const $$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
+  const words = (t) => (String(t || "").trim().match(/\S+/g) || []).length;
+  const LET = "ABCDEFGHIJKLMNOP";
+
+  async function check(ex, responses) {
+    const r = await fetch(CFG.supabaseUrl + "/rest/v1/rpc/check_answers", {
+      method: "POST",
+      headers: { apikey: CFG.supabaseKey, Authorization: "Bearer " + CFG.supabaseKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_unit: UNO, p_ex: ex, p_responses: responses }),
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }
+
+  function speak(t) {
+    try {
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = "en-GB"; u.rate = 0.9;
+      const v = speechSynthesis.getVoices().find((v) => /en-GB/i.test(v.lang));
+      if (v) u.voice = v;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  /* gaps: {{g}} = one gap per item, {{n}} = numbered gap */
+  function gapify(html, ex, item) {
+    let k = 0;
+    return html.replace(/\{\{(g|\d+)\}\}/g, (m, g) => {
+      const id = g === "g" ? String(item) + (k++ ? "." + k : "") : g;
+      const v = esc(ans(ex)[id] || "");
+      const lab = g === "g" ? "" : `<span class="gn">(${g})</span> `;
+      return `${lab}<input class="gap" data-i="${id}" value="${v}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Answer ${id}">`;
+    });
+  }
+
+  /* ---------------- exercise renderers ---------------- */
+  function boxHtml(box) {
+    if (!box) return "";
+    return `<div class="box" aria-label="Word box">${box.map((w) => `<button type="button" data-w="${esc(w)}">${w}</button>`).join("")}</div>`;
+  }
+
+  function exHtml(ex) {
+    let body = "";
+    const A = ans(ex.id);
+    switch (ex.kind) {
+      case "select":
+        body = `<ol class="items">${ex.items.map((it) => `
+          <li class="it" data-item="${it.n}"><span class="n">${it.n}</span><div class="body">
+            <div class="p">${it.p}</div>
+            <select data-i="${it.n}"><option value="">Choose…</option>${ex.options.map((o) => `<option value="${esc(o.v)}"${A[it.n] === o.v ? " selected" : ""}>${o.t}</option>`).join("")}</select>
+            <div class="slot"></div></div></li>`).join("")}</ol>`;
+        break;
+      case "gaptext":
+        body = boxHtml(ex.box) + `<div class="para">${gapify(ex.text, ex.id)}</div><div class="slot"></div>`;
+        break;
+      case "gaps":
+        body = boxHtml(ex.box) + `<ol class="items">${ex.items.map((it) => `
+          <li class="it" data-item="${it.n}"><span class="n">${it.n}</span><div class="body">
+            <div class="p">${gapify(it.p, ex.id, it.n)}${it.tag ? `<span class="tag">${it.tag}</span>` : ""}</div><div class="slot"></div></div></li>`).join("")}</ol>`;
+        break;
+      case "choice":
+        body = `<ol class="items">${ex.items.map((it) => `
+          <li class="it" data-item="${it.n}"><span class="n">${it.n}</span><div class="body">
+            <div class="p">${it.pre} <b>…</b> ${it.post}</div>
+            <div class="opts">${it.opts.map((o) => `<button type="button" class="opt${A[it.n] === o ? " sel" : ""}" data-i="${it.n}" data-v="${esc(o)}">${o}</button>`).join("")}</div>
+            <div class="slot"></div></div></li>`).join("")}</ol>`;
+        break;
+      case "mcq":
+        body = `<ol class="items">${ex.items.map((it) => `
+          <li class="it" data-item="${it.n}"><span class="n">${it.n}</span><div class="body">
+            <div class="p">${it.p.replace(/\{\{g\}\}/g, "<b>________</b>")}</div>
+            <div class="opts">${it.opts.map((o, j) => `<button type="button" class="opt${A[it.n] === o ? " sel" : ""}" data-i="${it.n}" data-v="${esc(o)}"><b>${LET[j]}</b>${o}</button>`).join("")}</div>
+            <div class="slot"></div></div></li>`).join("")}</ol>`;
+        break;
+      case "correct":
+        body = `<ol class="items">${ex.items.map((it) => `
+          <li class="it" data-item="${it.n}"><span class="n">${it.n}</span><div class="body">
+            <div class="p">${it.p}</div>
+            <input class="line" data-i="${it.n}" value="${esc(A[it.n] || "")}" placeholder="Correct word" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <div class="slot"></div></div></li>`).join("")}</ol>`;
+        break;
+      case "open":
+        body = `<ol class="items">${ex.items.map((it) => `
+          <li class="it" data-item="${it.n}"><span class="n">${it.n}</span><div class="body">
+            <span class="orig">${it.p}</span>${it.use ? `<span class="use">Use: ${it.use}</span>` : ""}
+            <textarea data-i="${it.n}" rows="2" placeholder="Your answer">${esc(A[it.n] || "")}</textarea>
+            <div class="slot"></div></div></li>`).join("")}</ol>`;
+        break;
+    }
+    const btn = ex.kind === "open" ? "Show model answers" : "Check answers";
+    return `<div class="ex" id="ex-${ex.id}" data-ex="${ex.id}">
+      <div class="exh"><span class="code">${ex.id}</span><h3>${ex.title}</h3></div>
+      ${ex.instr ? `<p class="instr">${ex.instr}</p>` : ""}${body}
+      <div class="actions"><button class="btn" data-act="check">${btn}</button><span class="score" hidden></span><span class="msg"></span></div></div>`;
+  }
+
+  function collect(el) {
+    const r = {};
+    $$("[data-i]", el).forEach((x) => {
+      if (x.matches("button.opt")) { if (x.classList.contains("sel")) r[x.dataset.i] = x.dataset.v; }
+      else if (x.matches("input,select,textarea")) r[x.dataset.i] = x.value;
+    });
+    return r;
+  }
+
+  function bindInputs(el, exId) {
+    el.addEventListener("input", (e) => {
+      const x = e.target;
+      if (x.dataset && x.dataset.i) { ans(exId)[x.dataset.i] = x.value; save(); markUsed(el); clearMark(x); }
+    });
+    el.addEventListener("change", (e) => {
+      const x = e.target;
+      if (x.matches("select") && x.dataset.i) { ans(exId)[x.dataset.i] = x.value; save(); clearMark(x); }
+    });
+    let lastGap = null;
+    el.addEventListener("focusin", (e) => { if (e.target.matches(".gap")) lastGap = e.target; });
+    el.addEventListener("click", (e) => {
+      const o = e.target.closest("button.opt");
+      if (o && !el.classList.contains("locked")) {
+        $$(`button.opt[data-i="${o.dataset.i}"]`, el).forEach((b) => b.classList.toggle("sel", b === o));
+        ans(exId)[o.dataset.i] = o.dataset.v; save(); clearMark(o);
+      }
+      const w = e.target.closest(".box button");
+      if (w) {
+        const gapsEls = $$(".gap", el);
+        const target = (lastGap && document.body.contains(lastGap)) ? lastGap : gapsEls.find((g) => !g.value);
+        if (target) {
+          target.value = w.dataset.w; ans(exId)[target.dataset.i] = target.value; save(); markUsed(el); clearMark(target);
+          const next = gapsEls[gapsEls.indexOf(target) + 1];
+          (next || target).focus(); lastGap = next || target;
+        }
+      }
+    });
+    markUsed(el);
+  }
+
+  function fit(g) { if (g.tagName === "INPUT") g.style.width = Math.min(Math.max(7.5, g.value.length * 0.62 + 2), 22) + "em"; }
+
+  function markUsed(el) {
+    $$("input.gap", el).forEach(fit);
+    const vals = $$(".gap", el).map((g) => g.value.trim().toLowerCase()).filter(Boolean);
+    $$(".box button", el).forEach((b) => b.classList.toggle("used", vals.includes(b.dataset.w.toLowerCase())));
+  }
+  function clearMark(x) {
+    const li = x.closest(".it"); if (li) li.classList.remove("ok", "bad");
+    x.classList.remove("ok", "bad");
+  }
+
+  function scoreClass(s, t) { const p = t ? s / t : 0; return p >= 0.8 ? "good" : p >= 0.5 ? "mid" : "low"; }
+
+  function showResult(el, exId, res, kind) {
+    const items = res.items || {};
+    const total = res.total || 0;
+    $$(".gfb", el).forEach((x) => x.remove());
+    const inline = [];
+    Object.keys(items).forEach((k) => {
+      const r = items[k];
+      const li = $(`.it[data-item="${k}"]`, el);
+      const slot = li ? $(".slot", li) : null;
+      const why = r.note ? `<span class="why">${r.note}</span>` : "";
+      if (r.ok === null || r.ok === undefined) {
+        // model answer, self-marked
+        if (slot) {
+          const mine = S.self[exId] && S.self[exId][k];
+          slot.innerHTML = `<div class="fb model"><b>Model:</b> ${r.show}${why}</div>
+            <div class="self" data-k="${k}"><button type="button" class="y${mine === 1 ? " on" : ""}" data-s="1">✓ Mine is correct</button><button type="button" class="n${mine === 0 ? " on" : ""}" data-s="0">✗ Not yet</button></div>`;
+        }
+        return;
+      }
+      if (li) {
+        li.classList.toggle("ok", r.ok); li.classList.toggle("bad", !r.ok);
+        $$(".opt", li).forEach((b) => {
+          b.classList.remove("right", "wrong");
+          if (b.classList.contains("sel")) b.classList.add(r.ok ? "right" : "wrong");
+        });
+        if (slot) slot.innerHTML = r.ok ? (r.note ? `<div class="fb ok">✓ ${r.note}</div>` : "") : `<div class="fb bad">Answer: <b>${r.show}</b>${why}</div>`;
+      } else {
+        const g = $(`.gap[data-i="${k}"]`, el);
+        if (g) {
+          g.classList.add(r.ok ? "ok" : "bad");
+          if (!r.ok) inline.push(`<b>(${k})</b> ${r.show}`);
+        }
+      }
+    });
+    const pslot = $(".para + .slot", el);
+    if (pslot) pslot.innerHTML = inline.length ? `<div class="fb bad">Corrections: ${inline.join(" · ")}</div>` : "";
+    const sc = $(".score", el), msg = $(".msg", el);
+    if (total) {
+      sc.hidden = false; sc.className = "score " + scoreClass(res.score, total);
+      sc.textContent = `${res.score} / ${total}`;
+      msg.textContent = res.score === total ? "Excellent!" : "Check the corrections, then try again.";
+    } else if (kind === "open") {
+      sc.hidden = true; msg.textContent = "Compare with the model and mark each answer.";
+    } else {
+      sc.hidden = true; msg.className = "msg err"; msg.textContent = "Answers for this exercise are not available yet.";
+    }
+  }
+
+  async function runCheck(el, ex) {
+    const btn = $("[data-act=check]", el), msg = $(".msg", el);
+    const responses = collect(el);
+    if (ex.kind !== "open") {
+      const need = new Set($$("[data-i]", el).map((x) => x.dataset.i));
+      const done = Object.keys(responses).filter((k) => String(responses[k]).trim()).length;
+      if (done < need.size && !btn.dataset.warned) {
+        btn.dataset.warned = "1";
+        msg.className = "msg"; msg.textContent = `You have answered ${done} of ${need.size}. Press again to check anyway.`;
+        return;
+      }
+    }
+    btn.disabled = true; msg.className = "msg"; msg.textContent = "Checking…";
+    try {
+      const res = await check(ex.id, responses);
+      S.res[ex.id] = res;
+      if (!S.first[ex.id]) S.first[ex.id] = { score: res.score, total: res.total, at: Date.now() };
+      save();
+      showResult(el, ex.id, res, ex.kind);
+      el.classList.add("locked");
+      btn.disabled = false; btn.textContent = ex.kind === "open" ? "Hide model answers" : "Try again";
+      btn.dataset.act = "retry";
+      updateProgress();
+    } catch (e) {
+      btn.disabled = false; msg.className = "msg err";
+      msg.textContent = "Could not check right now. Check your internet connection and try again.";
+    }
+  }
+
+  function resetEx(el, ex) {
+    el.classList.remove("locked");
+    $$(".it", el).forEach((li) => li.classList.remove("ok", "bad"));
+    $$(".gap", el).forEach((g) => g.classList.remove("ok", "bad"));
+    $$(".opt", el).forEach((b) => b.classList.remove("right", "wrong"));
+    $$(".slot", el).forEach((s) => (s.innerHTML = ""));
+    const btn = $("[data-act]", el);
+    btn.dataset.act = "check"; btn.dataset.warned = ""; btn.textContent = ex.kind === "open" ? "Show model answers" : "Check answers";
+    $(".score", el).hidden = true; $(".msg", el).textContent = "";
+    delete S.res[ex.id]; save();
+  }
+
+  function mountExercise(el, ex) {
+    bindInputs(el, ex.id);
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-act]");
+      if (b && b.dataset.act === "check") runCheck(el, ex);
+      else if (b && b.dataset.act === "retry") resetEx(el, ex);
+      const s = e.target.closest(".self button");
+      if (s) {
+        const k = s.parentElement.dataset.k;
+        S.self[ex.id] = S.self[ex.id] || {}; S.self[ex.id][k] = +s.dataset.s; save();
+        $$("button", s.parentElement).forEach((x) => x.classList.toggle("on", x === s));
+      }
+    });
+    if (S.res[ex.id]) {
+      showResult(el, ex.id, S.res[ex.id], ex.kind);
+      el.classList.add("locked");
+      const btn = $("[data-act]", el);
+      btn.dataset.act = "retry"; btn.textContent = ex.kind === "open" ? "Hide model answers" : "Try again";
+    }
+  }
+
+  /* ---------------- section content ---------------- */
+  function vocabHtml(groups) {
+    return `<div class="toolbar"><label class="toggle"><input type="checkbox" data-hide> Hide meanings (test yourself)</label></div>
+      ${groups.map((g) => `<div class="grp">${g.group} · ${g.items.length}</div>${g.items.map((v) => `
+        <div class="wcard"><div class="w"><b>${v.w}</b><span class="ipa">${v.ipa}</span><button class="say" data-say="${esc(v.w)}" aria-label="Listen">🔊</button></div>
+        <p class="d">${v.d}</p><p class="e">${v.e}</p><span class="c">+ ${v.c}</span></div>`).join("")}`).join("")}`;
+  }
+  function chunksHtml(groups) {
+    return `<div class="toolbar"><label class="toggle"><input type="checkbox" data-hide> Hide meanings (test yourself)</label></div>
+      ${groups.map((g) => `<div class="grp">${g.group}</div>${g.items.map((c) => `
+        <div class="wcard"><div class="w"><span class="ch">${c.c}</span></div><p class="m">${c.m}</p><p class="e">${c.e}</p></div>`).join("")}`).join("")}`;
+  }
+
+  function writingHtml(W) {
+    const f = (k, ph, rows) => `<textarea data-w="${k}" rows="${rows || 2}" placeholder="${ph || ""}">${esc(S.w[k] || "")}</textarea>`;
+    const ideas = Array.from({ length: W.ideas }, (_, i) => i);
+    const checks = ["3 nouns from Section 1", "3 chunks from Section 2", "2 verbs + their collocations", "1 concession (Admittedly, … / While …)", "2 adjectives / adverbs", "1 specific, well-developed example"];
+    return `<div class="task"><div class="lab">WRITING TASK 2</div>
+      <p class="small">You should spend about 40 minutes on this task. Write about the following topic:</p>
+      <p class="q">${W.q}<br><br>${W.qq}</p>
+      <p class="small">Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.</p></div>
+    <div class="ex"><div class="exh"><span class="code">1</span><h3>Analyse the question</h3></div>
+      <div class="plan two">${["Question type", "Topic", "Key claim", "My position"].map((l) => `<div><label>${l}</label>${f("an-" + l, "", 1)}</div>`).join("")}</div></div>
+    <div class="ex"><div class="exh"><span class="code">2</span><h3>Paraphrase the key words</h3></div>
+      <div class="plan two">${W.keywords.map((k) => `<div><label>${k}</label>${f("pp-" + k, "", 1)}</div>`).join("")}</div></div>
+    <div class="ex"><div class="exh"><span class="code">3</span><h3>Ideas for and against</h3></div>
+      <div class="plan two"><div><label>Ideas for</label>${f("for", ideas.map((i) => "•").join("\n"), W.ideas + 1)}</div><div><label>Ideas against</label>${f("against", ideas.map((i) => "•").join("\n"), W.ideas + 1)}</div></div></div>
+    <div class="ex"><div class="exh"><span class="code">4</span><h3>Paragraph plan</h3></div>
+      <div class="plan">${["Introduction", "Body 1", "Body 2", "Conclusion"].map((l) => `<div><label>${l}</label>${f("pl-" + l, "", 2)}</div>`).join("")}</div></div>
+    <div class="ex"><div class="exh"><span class="code">5</span><h3>Your essay</h3></div>
+      ${f("essay", "Write your essay here…", 14).replace("<textarea", '<textarea class="big"')}
+      <div class="wc">Words: <b data-wc="essay">${words(S.w.essay)}</b> · aim for 270–320</div>
+      <div class="exh" style="margin-top:16px"><h3 style="font-size:15px">Language checklist · tick when used</h3></div>
+      <div class="checks">${checks.map((c, i) => `<label><input type="checkbox" data-c="ck${i}"${S.w["ck" + i] ? " checked" : ""}> ${c}</label>`).join("")}</div>
+      <div class="actions"><button class="btn ghost" data-guide>Show the planning guide</button><span class="msg"></span></div><div class="slot"></div>
+      <div class="tip">When you have finished, compare your essay with the <a href="#s=essay"><b>Band 9 sample essay</b></a> in Section 6.</div></div>`;
+  }
+
+  function speakingHtml(Sp) {
+    return `<div class="tip"><b>1 · Answer</b> with a direct opinion. <b>2 · Explain</b> with a reason, using a chunk. <b>3 · Extend</b> with an example or contrast.</div>
+      <div class="cards">${Sp.cards.map((c, i) => `<div class="spk"><span class="qn">Q${i + 1}</span><div class="qq">${c.q}</div>
+        <div class="u">${c.use.map((u) => `<span>${u}</span>`).join("")}</div>
+        <div class="timer"><button class="btn ghost" data-timer="${i}">Start 2:00</button><span class="t" id="t${i}"></span></div>
+        ${i + 1 === Sp.model_q ? `<div class="actions"><button class="btn ghost" data-model>Show model answer</button></div><div class="model" hidden><h4>Model answer · Q${Sp.model_q}</h4><p>${Sp.model}</p></div>` : ""}
+      </div>`).join("")}</div>
+      <div class="tip"><b>Partner check:</b> while your partner speaks, count the unit words and chunks you hear. Aim for at least two per answer.</div>`;
+  }
+
+  /* reading */
+  function readingQuestions(R) {
+    const A = ans("5");
+    const btns = (n, choices) => `<div class="opts">${choices.map((c) => `<button type="button" class="opt${A[n] === c ? " sel" : ""}" data-i="${n}" data-v="${c}">${c}</button>`).join("")}</div>`;
+    const sel = (n, opts) => `<select data-i="${n}"><option value="">Choose…</option>${opts.map((o) => `<option value="${esc(o[0])}"${A[n] === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select>`;
+    const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
+    const paraLetters = R.paras.map((_, i) => [LET[i], "Paragraph " + LET[i]]);
+    return R.groups.map((g) => {
+      const t = g.type, s = g.start, e = g.end;
+      let h = `<div class="qh">Questions ${s}–${e}</div><div class="instr">${g.instr}</div>`;
+      const item = (n, inner) => `<li class="it" data-item="${n}"><span class="n">${n}</span><div class="body">${inner}<div class="slot"></div></div></li>`;
+      if (t === "tfng" || t === "ynng") {
+        const C = t === "tfng" ? ["TRUE", "FALSE", "NOT GIVEN"] : ["YES", "NO", "NOT GIVEN"];
+        const L = t === "tfng"
+          ? ["if the statement agrees with the information", "if the statement contradicts the information", "if there is no information on this"]
+          : ["if the statement agrees with the claims of the writer", "if the statement contradicts the claims of the writer", "if it is impossible to say what the writer thinks about this"];
+        h += `<div class="legend">${C.map((c, i) => `<div><b>${c}</b> ${L[i]}</div>`).join("")}</div>`;
+        h += `<ol class="items">${g.items.map((x, i) => item(s + i, `<div class="p">${x}</div>${btns(s + i, C)}`)).join("")}</ol>`;
+      } else if (t === "headings") {
+        h += `<div class="lbox"><h5>List of Headings</h5>${g.options.map((o, i) => `<div><b>${ROMAN[i]}</b>${o}</div>`).join("")}</div>`;
+        if (g.example) h += `<p class="instr"><i>Example:</i> ${g.example[0]} · <b>Answer: ${g.example[1]}</b></p>`;
+        h += `<ol class="items">${g.items.map((x, i) => item(s + i, `<div class="p">${x}</div>${sel(s + i, g.options.map((o, j) => [ROMAN[j], ROMAN[j] + "  " + o]))}`)).join("")}</ol>`;
+      } else if (t === "matchinfo") {
+        h += `<ol class="items">${g.items.map((x, i) => item(s + i, `<div class="p">${x.replace(/_{4,}/g, "…")}</div>${sel(s + i, paraLetters)}`)).join("")}</ol>`;
+      } else if (t === "features" || t === "endings") {
+        h += `<div class="lbox">${g.box_title ? `<h5>${g.box_title}</h5>` : ""}${g.options.map((o, i) => `<div><b>${LET[i]}</b>${o}</div>`).join("")}</div>`;
+        h += `<ol class="items">${g.items.map((x, i) => item(s + i, `<div class="p">${x}</div>${sel(s + i, g.options.map((o, j) => [LET[j], LET[j] + "  " + o]))}`)).join("")}</ol>`;
+      } else if (t === "mcq") {
+        h += `<ol class="items">${g.items.map(([stem, opts], i) => item(s + i, `<div class="p">${stem}</div><div class="opts col">${opts.map((o, j) => `<button type="button" class="opt${A[s + i] === LET[j] ? " sel" : ""}" data-i="${s + i}" data-v="${LET[j]}"><b>${LET[j]}</b>${o}</button>`).join("")}</div>`)).join("")}</ol>`;
+      } else if (t === "sentcomp") {
+        h += `<ol class="items">${g.items.map((x, i) => item(s + i, `<div class="p">${gapify(x, "5", s + i)}</div>`)).join("")}</ol>`;
+      } else if (t === "notes") {
+        h += `<div class="notes"><h5>${g.title}</h5>${g.lines.map(([hd, tx]) => hd ? `<div class="nh">${hd}</div>` : `<div class="ni">${gapify(tx, "5")}</div>`).join("")}</div><div class="slot"></div>`;
+      } else if (t === "table") {
+        h += `<div class="notes"><h5>${g.title}</h5><div style="overflow-x:auto"><table class="rtable"><tr>${g.header.map((c) => `<th>${c}</th>`).join("")}</tr>${g.rows.map((r) => `<tr>${r.map((c) => `<td>${gapify(c, "5")}</td>`).join("")}</tr>`).join("")}</table></div></div><div class="slot"></div>`;
+      } else if (t === "summary") {
+        let txt = g.text;
+        if (g.options) {
+          txt = txt.replace(/\{\{(\d+)\}\}/g, (m, n) => `<span class="gn">(${n})</span> <select class="gap" style="width:auto;min-width:70px" data-i="${n}"><option value=""></option>${g.options.map((o, j) => `<option value="${LET[j]}"${A[n] === LET[j] ? " selected" : ""}>${LET[j]}</option>`).join("")}</select>`);
+          h += `<div class="notes"><h5>${g.title}</h5><p>${txt}</p></div><div class="lbox">${g.options.map((o, i) => `<div><b>${LET[i]}</b>${o}</div>`).join("")}</div><div class="slot"></div>`;
+        } else {
+          h += `<div class="notes"><h5>${g.title}</h5><p>${gapify(txt, "5")}</p></div><div class="slot"></div>`;
+        }
+      }
+      return h;
+    }).join("");
+  }
+
+  function readingHtml(R) {
+    const paras = R.paras.map((p, i) => `<p>${R.labelled ? `<span class="pl">${LET[i]}</span>` : ""}${p}</p>`).join("");
+    return `<div class="rtabs"><button class="on" data-tab="p">Passage</button><button data-tab="q">Questions</button></div>
+      <div data-pane="p"><div class="passage"><h3>${R.title}</h3>${R.subtitle ? `<div class="psub">${R.subtitle}</div>` : ""}${paras}</div>
+        <div class="actions"><button class="btn" data-tab="q">Go to the questions →</button></div></div>
+      <div data-pane="q" hidden><div class="ex" id="ex-5" data-ex="5">${readingQuestions(R)}
+        <div class="actions"><button class="btn" data-act="check">Check answers</button><span class="score" hidden></span><span class="msg"></span></div></div></div>`;
+  }
+
+  function essayHtml(E) {
+    return `<div class="legend"><b class="v">bold</b> = unit vocabulary · <u class="c">highlighted</u> = unit chunk · ${E.words} words</div>
+      <div class="model"><h4>Band 9 model answer</h4>${E.paras.map((p) => `<p>${p}</p>`).join("")}</div>
+      <div class="grp">Why this is Band 9</div>
+      ${E.comments.map((c) => `<div class="wcard"><div class="w"><b style="font-size:16px">${c.t}</b><span class="chip fill" style="margin-left:auto">9</span></div><p class="d">${c.c}</p></div>`).join("")}`;
+  }
+
+  function bankHtml(B) {
+    return `<div class="tip"><b>Plan:</b> write one essay per week. Before you start, choose five words and three chunks from this unit and tick them off as you use them.</div>
+      ${B.map((b, i) => `<div class="wcard bank"><div class="t">Question ${i + 1} · ${b.type}</div><p class="q">${b.s}</p><p class="q"><b>${b.q}</b></p>
+        <p class="small" style="font-size:13.5px;color:var(--muted);margin:4px 0">Give reasons for your answer and include any relevant examples. Write at least 250 words.</p>
+        <label class="done-row"><input type="checkbox" data-bank="${i}"${S.bank[i] ? " checked" : ""}> Done</label></div>`).join("")}`;
+  }
+
+  function task1Html(T) {
+    const vis = T.visual.img ? `<div class="svgwrap"><img src="data/units/${T.visual.img}" alt="${esc(T.label)} for Writing Task 1"></div>` : `<div class="svgwrap">${T.visual.html}</div>`;
+    return `<div class="task"><div class="lab">WRITING TASK 1</div><p class="small">You should spend about 20 minutes on this task.</p>
+      <p class="q" style="font-size:16.5px">${T.prompt}<br>Summarise the information by selecting and reporting the main features, and make comparisons where relevant.</p>
+      <p class="small">Write at least 150 words.</p>${vis}</div>
+      <div class="tip"><b>Band 7 checklist:</b> ${T.tip}</div>
+      <div class="ex"><div class="exh"><span class="code">10</span><h3>Your answer</h3></div>
+        <textarea class="big" data-w="task1" placeholder="Write your answer here…">${esc(S.w.task1 || "")}</textarea>
+        <div class="wc">Words: <b data-wc="task1">${words(S.w.task1)}</b> · at least 150</div>
+        <div class="actions"><button class="btn ghost" data-t1model>Show the model answer</button><span class="msg"></span></div><div class="slot"></div></div>`;
+  }
+
+  /* ---------------- pages ---------------- */
+  function exercisesOf(sec) {
+    const list = (sec.exercises || []).slice();
+    if (sec.reading) list.push({ id: "5", kind: "reading" });
+    return list;
+  }
+  function allExercises() { return U.sections.flatMap(exercisesOf); }
+  function updateProgress() {
+    const all = allExercises(), done = all.filter((e) => S.first[e.id]).length;
+    const b = $("#pbar"); if (b) b.style.width = Math.round((100 * done) / all.length) + "%";
+    const t = $("#ptxt"); if (t) t.textContent = `${done} / ${all.length} exercises`;
+  }
+
+  function topBar(back, title, sub) {
+    return `<header class="top"><div class="wrap"><a class="back" href="${back}" aria-label="Back">←</a>
+      <div class="ttl">${title}<small>${sub}</small></div>
+      <div class="prog"><span id="ptxt"></span><div class="bar"><i id="pbar"></i></div></div></div></header>`;
+  }
+
+  function overview() {
+    document.title = `Unit ${U.no} · ${U.topic} · RGN_IELTS`;
+    const nw = U.sections[0].vocab.reduce((a, g) => a + g.items.length, 0);
+    const nc = U.sections[1].chunks.reduce((a, g) => a + g.items.length, 0);
+    const card = (s) => {
+      const ex = exercisesOf(s), d = ex.filter((e) => S.first[e.id]).length;
+      const st = ex.length ? (d === ex.length ? `<span class="st done">✓ Done</span>` : `<span class="st">${d} / ${ex.length}</span>`) : "";
+      return `<a class="scard" href="#s=${s.id}"><span class="num">${String(s.num).padStart(2, "0")}</span><div><div class="t">${s.title}</div><div class="s">${s.sub}</div></div>${st}</a>`;
+    };
+    app.innerHTML = topBar("./", `Unit ${U.no} · ${U.topic}`, "IELTS Academic · Lexical Resource") + `<main class="wrap">
+      <section class="hero"><div class="kick">Unit ${PAD}</div><h1>${U.topic}<span>.</span></h1>
+        <p>Band 6.0 → 7.0+ · work through the sections in order, or jump to your homework.</p>
+        <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span></div></section>
+      <div class="part">Part 1 · Classwork</div><div class="slist">${U.sections.filter((s) => s.part === 1).map(card).join("")}</div>
+      <div class="part">Part 2 · Homework</div><div class="slist">${U.sections.filter((s) => s.part === 2).map(card).join("")}</div>
+      <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS · your answers are saved on this device</div></main>`;
+    updateProgress();
+  }
+
+  function section(id) {
+    const i = U.sections.findIndex((s) => s.id === id);
+    if (i < 0) return overview();
+    const s = U.sections[i], prev = U.sections[i - 1], next = U.sections[i + 1];
+    document.title = `${s.title} · Unit ${U.no} · RGN_IELTS`;
+    let body = "";
+    if (s.vocab) body += vocabHtml(s.vocab);
+    if (s.chunks) body += chunksHtml(s.chunks);
+    if (s.writing) body += writingHtml(s.writing);
+    if (s.speaking) body += speakingHtml(s.speaking);
+    if (s.reading) body += readingHtml(s.reading);
+    if (s.essay) body += essayHtml(s.essay);
+    if (s.bank) body += bankHtml(s.bank);
+    if (s.task1) body += task1Html(s.task1);
+    if (s.exercises && s.exercises.length) {
+      if (s.vocab || s.chunks) body += `<div class="grp" style="margin-top:34px">Practice</div>`;
+      body += s.exercises.map(exHtml).join("");
+    }
+    const nav = `<nav class="snav">${prev ? `<a href="#s=${prev.id}">← Previous<b>${prev.title}</b></a>` : `<a href="#">← Back<b>All sections</b></a>`}
+      ${next ? `<a class="next" href="#s=${next.id}">Next →<b>${next.title}</b></a>` : `<a class="next" href="#">Finish →<b>All sections</b></a>`}</nav>`;
+    app.innerHTML = topBar("#", `Unit ${U.no} · ${U.topic}`, `${String(s.num).padStart(2, "0")} · ${s.title}`) +
+      `<main class="wrap"><section class="shead"><div class="kick">${s.part === 1 ? "Part 1 · Classwork" : "Part 2 · Homework"} · ${String(s.num).padStart(2, "0")}</div><h2>${s.title}</h2><p>${s.sub}</p></section>${body}${nav}
+      <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS</div></main>`;
+    window.scrollTo(0, 0);
+
+    (s.exercises || []).forEach((ex) => mountExercise($("#ex-" + ex.id), ex));
+    if (s.reading) mountExercise($("#ex-5"), { id: "5", kind: "reading" });
+    bindSectionExtras(s);
+    updateProgress();
+  }
+
+  function bindSectionExtras(s) {
+    const main = $("main");
+    main.addEventListener("click", async (e) => {
+      const say = e.target.closest("[data-say]"); if (say) speak(say.dataset.say);
+      const card = e.target.closest(".hide-defs .wcard"); if (card && !say) card.classList.toggle("peek");
+      const tab = e.target.closest("[data-tab]");
+      if (tab) {
+        $$("[data-pane]").forEach((p) => (p.hidden = p.dataset.pane !== tab.dataset.tab));
+        $$(".rtabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab.dataset.tab));
+        $(".rtabs").scrollIntoView({ block: "start" });
+      }
+      const m = e.target.closest("[data-model]");
+      if (m) { const box = m.closest(".spk").querySelector(".model"); box.hidden = !box.hidden; m.textContent = box.hidden ? "Show model answer" : "Hide model answer"; }
+      const t = e.target.closest("[data-timer]"); if (t) timer(t);
+      const g = e.target.closest("[data-guide]");
+      if (g) modelBox(g, "3", (r) => { const x = r.items.guide; return x ? `<table class="rtable">${x.extra.rows.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join("")}</table>` : ""; }, "Planning guide");
+      const t1 = e.target.closest("[data-t1model]");
+      if (t1) modelBox(t1, "10", (r) => { const x = r.items.model; return x ? x.extra.paras.map((p) => `<p>${p}</p>`).join("") : ""; }, "Model answer");
+    });
+    main.addEventListener("change", (e) => {
+      const h = e.target.closest("[data-hide]"); if (h) main.classList.toggle("hide-defs", h.checked);
+      const c = e.target.closest("[data-c]"); if (c) { S.w[c.dataset.c] = c.checked; save(); }
+      const b = e.target.closest("[data-bank]"); if (b) { S.bank[b.dataset.bank] = b.checked; save(); }
+    });
+    main.addEventListener("input", (e) => {
+      const w = e.target.closest("[data-w]");
+      if (w) { S.w[w.dataset.w] = w.value; save(); const c = $(`[data-wc="${w.dataset.w}"]`); if (c) c.textContent = words(w.value); }
+    });
+  }
+
+  async function modelBox(btn, ex, fmt, title) {
+    const slot = btn.closest(".ex").querySelector(".slot"), msg = btn.parentElement.querySelector(".msg");
+    if (slot.innerHTML) { slot.innerHTML = ""; btn.textContent = "Show the " + title.toLowerCase(); return; }
+    msg.className = "msg"; msg.textContent = "Loading…";
+    try {
+      const r = await check(ex, {});
+      const inner = fmt(r);
+      slot.innerHTML = inner ? `<div class="model"><h4>${title}</h4>${inner}</div>` : "";
+      msg.textContent = inner ? "" : "Not available yet.";
+      if (inner) btn.textContent = "Hide the " + title.toLowerCase();
+    } catch (e) { msg.className = "msg err"; msg.textContent = "Could not load. Check your internet connection."; }
+  }
+
+  let tick = null;
+  function timer(btn) {
+    const i = btn.dataset.timer, out = $("#t" + i);
+    if (tick) { clearInterval(tick.id); $("#t" + tick.i).textContent = ""; $$("[data-timer]").forEach((b) => (b.textContent = "Start 2:00")); if (tick.i === i) { tick = null; return; } }
+    let left = 120; btn.textContent = "Stop";
+    const show = () => (out.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`);
+    show();
+    tick = { i, id: setInterval(() => { left--; show(); if (left <= 0) { clearInterval(tick.id); out.textContent = "Time!"; btn.textContent = "Start 2:00"; tick = null; } }, 1000) };
+  }
+
+  function route() {
+    const m = location.hash.match(/s=([\w-]+)/);
+    if (m) section(m[1]); else overview();
+  }
+
+  fetch(`data/units/unit${PAD}.json`).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((d) => {
+    U = d;
+    const c = U.colors || {};
+    if (c.acc) { document.documentElement.style.setProperty("--acc", c.acc); document.documentElement.style.setProperty("--acc-soft", c.acc + "18"); }
+    if (c.sec) document.documentElement.style.setProperty("--sec", c.sec);
+    if (c.ter) document.documentElement.style.setProperty("--ter", c.ter);
+    window.addEventListener("hashchange", route);
+    route();
+  }).catch(() => {
+    app.innerHTML = `<div class="wrap loading">Unit ${UNO} is not available yet. <a href="./">Back to all units</a></div>`;
+  });
+})();
