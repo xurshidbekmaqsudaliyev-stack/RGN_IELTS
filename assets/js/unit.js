@@ -494,8 +494,16 @@
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const nodes = []; let all = "", n;
     while ((n = walker.nextNode())) { if (n.parentElement.closest(".pl")) continue; nodes.push([n, all.length]); all += n.nodeValue; }
-    const i = nq(all).indexOf(nq(needle).trim());
-    if (i < 0 || !needle.trim()) return null;
+    const hay = nq(all), nd = nq(needle).trim();
+    if (!nd) return null;
+    let i = -1, from = 0;
+    while ((from = hay.indexOf(nd, from)) >= 0) {
+      const a = hay[from - 1] || " ", b = hay[from + nd.length] || " ";
+      if (!/[a-z0-9]/.test(a) && !/[a-z0-9]/.test(b)) { i = from; break; }
+      if (i < 0 && nd.includes(" ")) i = from;
+      from++;
+    }
+    if (i < 0) return null;
     const j = i + needle.trim().length;
     const at = (pos) => { for (let k = nodes.length - 1; k >= 0; k--) if (nodes[k][1] <= pos) return [nodes[k][0], pos - nodes[k][1]]; };
     const r = document.createRange(); const [sn, so] = at(i), [en, eo] = at(j - 1);
