@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=16"></script>
+<script src="assets/js/theme.js?v=17"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Smartboard lesson · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/lesson.css?v=16">
+<link rel="stylesheet" href="assets/css/lesson.css?v=17">
 </head>
 <body>
 <div id="viewport"><div id="stage">
@@ -27,18 +27,19 @@
   <div id="slide"></div>
   <div class="lfoot">
     <button class="nav prev" id="prev">‹ Back</button>
-    <div class="dots"><span id="count"></span><div class="prog"><i id="bar"></i></div><span class="hint">→ / Space: reveal one &amp; next · ← back · A reveal all · F full screen · B black screen · D dark mode</span></div>
+    <div class="dots"><span id="count"></span><div class="prog"><i id="bar"></i></div><span class="hint">Space / →: reveal one, then next · ← back · A reveal all · F full screen · B black screen · D dark mode</span></div>
     <div class="now" id="now" title="Current time"></div>
-    <button class="nav" id="next">Next ›</button>
+    <button class="nav rev" id="rev" title="Show the next answer (or press Space)">Reveal</button>
+    <button class="nav" id="next" title="Go to the next slide">Next ›</button>
   </div>
   <div id="menu" hidden></div>
   <div id="tpop" hidden><button data-min="1">1 min</button><button data-min="2">2 min</button><button data-min="5">5 min</button><button data-min="10">10 min</button><button data-min="20">20 min</button><button data-min="40">40 min</button></div>
   <div id="toast" hidden></div>
 </div></div>
 <div id="black" hidden></div>
-<script src="assets/js/config.js?v=16"></script>
+<script src="assets/js/config.js?v=17"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=16"></script>
-<script src="assets/js/lesson.js?v=16"></script>
+<script src="assets/js/auth.js?v=17"></script>
+<script src="assets/js/lesson.js?v=17"></script>
 </body>
 </html>

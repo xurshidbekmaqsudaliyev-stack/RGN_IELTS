@@ -251,7 +251,7 @@
     $("#count").textContent = `${cur + 1} / ${slides.length}`;
     $("#bar").style.width = ((cur + 1) / slides.length) * 100 + "%";
     $("#prev").disabled = cur === 0;
-    $("#next").textContent = pending() ? "Reveal ›" : cur === slides.length - 1 ? "End" : "Next ›";
+    paintNav();
     history.replaceState(null, "", "#" + (cur + 1));
     $("#menu").hidden = true;
   }
@@ -268,7 +268,18 @@
     if (r) { reveal(r); show2(); return; }
     if (cur < slides.length - 1) show(cur + 1);
   }
-  function show2() { $("#next").textContent = pending() ? "Reveal ›" : cur === slides.length - 1 ? "End" : "Next ›"; }
+  /* two buttons: Reveal shows the next hidden answer; Next always goes to the next slide */
+  function paintNav() {
+    const all = $$(".rv", slideEl).length, n = pending(), rb = $("#rev");
+    rb.hidden = !all;
+    rb.disabled = !n;
+    rb.textContent = n ? `Reveal · ${n}` : "All shown";
+    $("#next").textContent = cur === slides.length - 1 ? "End" : "Next ›";
+    $("#next").disabled = cur === slides.length - 1;
+  }
+  function show2() { paintNav(); }
+  function revealOne() { const r = $(".rv:not(.on)", slideEl); if (r) reveal(r); paintNav(); }
+  function goNext() { if (cur < slides.length - 1) show(cur + 1); }
   function revealAll() { $$(".rv:not(.on)", slideEl).forEach(reveal); show2(); }
 
   /* ---------- answer together: students type or tap their answers on the board ---------- */
@@ -395,7 +406,8 @@
     if (t.closest("#chk")) return checkSlide();
     if (t.closest("#clr")) return clearSlide();
     const r = t.closest(".rv"); if (r) { reveal(r); show2(); return; }
-    if (t.closest("#next")) return next();
+    if (t.closest("#next")) return goNext();
+    if (t.closest("#rev")) return revealOne();
     if (t.closest("#prev")) return show(cur - 1);
     if (t.closest("#all")) return revealAll();
     if (t.closest("#fs")) return fullscreen();
