@@ -31,7 +31,7 @@ jobs:
       - name: Apply migrations
         run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --include-all --yes
       - name: Deploy edge functions
-        run: supabase functions deploy teacher --remote "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
+        run: supabase functions deploy teacher --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
       - name: Turn off public sign-up (only the teacher creates accounts)
         run: |
           code=$(curl -sS -o /tmp/out.txt -w '%{http_code}' -X PATCH \
