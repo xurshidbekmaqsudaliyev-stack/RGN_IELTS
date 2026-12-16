@@ -34,7 +34,8 @@ Deno.serve(async (req) => {
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: u, error: ue } = await admin.auth.getUser(token);
     if (ue || !u?.user) return json({ error: "Please log in again." }, 401);
-    const { data: t } = await admin.from("teachers").select("user_id").eq("user_id", u.user.id).maybeSingle();
+    const { data: t, error: te } = await admin.from("teachers").select("user_id").eq("user_id", u.user.id).maybeSingle();
+    if (te) return json({ error: "Database error: " + te.message }, 500);
     if (!t) return json({ error: "Only the teacher can do this." }, 403);
 
     const body = await req.json();
