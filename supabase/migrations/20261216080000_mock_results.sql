@@ -1,7 +1,7 @@
 -- RGN_IELTS · mock exams, step 3: writing, marking, released results.
 
 alter table public.mocks add column if not exists finished_at timestamptz;
--- Teacher's marks per student: {"t1":{"ta":6,"cc":6,"lr":6,"gra":6},"t2":{…},"speaking":6.5,"comment":"…",
+-- Teachers marks per student: {"t1":{"ta":6,"cc":6,"lr":6,"gra":6},"t2":{…},"speaking":6.5,"comment":"…",
 --   "bands":{"listening":6.5,"reading":7,"writing":6,"speaking":6.5,"overall":6.5}, "l_raw":…, "r_raw":…}
 alter table public.mock_attempts add column if not exists marks jsonb not null default '{}'::jsonb;
 
@@ -102,7 +102,7 @@ begin
   return out;
 end $$;
 
--- Bookings of a released mock can't be removed by the student any more (keeps their results).
+-- Bookings of a released mock cant be removed by the student any more (keeps their results).
 -- (Booking changes are already limited to mocks that are still open, see step 1.)
 
 revoke all on function public.mock_release(uuid, boolean), public.mock_my_results() from public, anon;
