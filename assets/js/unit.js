@@ -790,11 +790,18 @@
     if (!window.RGN) { app.innerHTML = `<div class="wrap loading">Could not load the site. Check your internet connection and refresh.</div>`; return new Promise(() => {}); }
     WHO = await RGN.requireLogin();
     try {
-      if (HWID && WHO.role === "student") {
+      // Opened from the menu (no homework code)? Use this unit's newest homework for the student's group,
+      // so answers and writing still reach the teacher.
+      let hwId = HWID;
+      if (!hwId && WHO.role === "student") {
+        const { data } = await RGN.sb.from("assignments").select("id").eq("kind", "unit").eq("unit", UNO).order("created_at", { ascending: false }).limit(1);
+        if (data && data[0]) hwId = data[0].id;
+      }
+      if (hwId && WHO.role === "student") {
         const [a, at, w] = await Promise.all([
-          RGN.sb.from("assignments").select("*").eq("id", HWID).maybeSingle(),
-          RGN.sb.from("attempts").select("ex, created_at").eq("assignment_id", HWID).eq("student_id", WHO.user.id).order("created_at"),
-          RGN.sb.from("writing").select("*").eq("assignment_id", HWID).eq("student_id", WHO.user.id),
+          RGN.sb.from("assignments").select("*").eq("id", hwId).maybeSingle(),
+          RGN.sb.from("attempts").select("ex, created_at").eq("assignment_id", hwId).eq("student_id", WHO.user.id).order("created_at"),
+          RGN.sb.from("writing").select("*").eq("assignment_id", hwId).eq("student_id", WHO.user.id),
         ]);
         if (a.data && a.data.unit === UNO) {
           HWA = a.data;
