@@ -448,11 +448,12 @@
     const paras = R.paras.map((p, i) => `<p data-para="${i + 1}">${R.labelled ? `<span class="pl">${LET[i]}</span>` : ""}${p}</p>`).join("");
     const nums = []; R.groups.forEach((g) => { for (let n = g.start; n <= g.end; n++) nums.push(n); });
     return `<div class="rx" id="rx">
-      <div class="rx-head"><div class="rx-t"><b>Reading Passage ${R.no}</b><span>Questions ${nums[0]}–${nums[nums.length - 1]} · about 20 minutes</span></div>
+      <div class="rx-head"><div class="rx-t"><b>Reading Passage ${R.no}</b><span>Questions ${nums[0]}–${nums[nums.length - 1]} · about 20 minutes · <i>select any text to highlight it or add a note</i></span></div>
+        <div class="rx-tools"><div class="rx-size" role="group" aria-label="Text size"><button type="button" data-fs="-1" aria-label="Smaller text">A−</button><span id="rxFs">100%</span><button type="button" data-fs="1" aria-label="Larger text">A+</button></div>
+          <button type="button" class="rx-nbtn" id="rxNotesBtn">📝 Notes <b id="rxNoteN">0</b></button></div>
         <button class="rx-timer" id="rxTimer" title="Pause or resume the timer">20:00</button></div>
       <div class="rx-main" id="rxMain">
-        <div class="rx-pane rx-left" id="rxLeft"><div class="passage"><h3>${R.title}</h3>${R.subtitle ? `<div class="psub">${R.subtitle}</div>` : ""}${paras}</div>
-          <p class="rx-hint">Tip: select any words in the passage to highlight them.</p></div>
+        <div class="rx-pane rx-left" id="rxLeft"><div class="passage"><h3>${R.title}</h3>${R.subtitle ? `<div class="psub">${R.subtitle}</div>` : ""}${paras}</div></div>
         <div class="rx-split" id="rxSplit" role="separator" aria-label="Drag to resize"><span></span></div>
         <div class="rx-pane rx-right" id="rxRight"><div class="ex rx-ex" id="ex-5" data-ex="5">
           <div class="actions rx-res"><button class="btn" data-act="check" hidden>Check answers</button><span class="score" hidden></span><span class="msg"></span></div>
@@ -460,7 +461,11 @@
       </div>
       <div class="rx-foot"><div class="rx-track" id="rxTrack">${nums.map((n) => `<button class="nb" data-q="${n}">${n}</button>`).join("")}</div>
         <span class="rx-sum" id="rxSum"></span><button class="btn rx-check" id="rxCheck">✓ Check answers</button></div>
-      <div class="hlpop" id="hlpop" hidden><button data-hl="y" class="hy" aria-label="Yellow"></button><button data-hl="g" class="hg" aria-label="Green"></button><button data-hl="b" class="hb" aria-label="Blue"></button><button data-hl="x" class="hx" aria-label="Remove highlight">✕</button></div>
+      <div class="hlpop" id="hlpop" hidden><button type="button" data-hl="y" class="hy" aria-label="Yellow highlight"></button><button type="button" data-hl="g" class="hg" aria-label="Green highlight"></button><button type="button" data-hl="b" class="hb" aria-label="Blue highlight"></button><button type="button" data-hl="note" class="hn">📝 Note</button><button type="button" data-hl="x" class="hx" aria-label="Remove highlight">✕</button></div>
+      <div class="rxnote" id="rxNote" hidden><div class="rxnote-q" id="rxNoteQ"></div><textarea id="rxNoteT" rows="4" placeholder="Write your note…"></textarea>
+        <div class="rxnote-b"><button type="button" class="btn" id="rxNoteSave">Save note</button><button type="button" class="btn ghost" id="rxNoteDel">Delete note</button><button type="button" class="btn ghost" id="rxNoteX">Close</button></div></div>
+      <div class="rxdrawer" id="rxDrawer" hidden><div class="rxd-h"><b>📝 Your notes</b><button type="button" id="rxDrawerX" aria-label="Close notes">✕</button></div><div class="rxd-list" id="rxDrawerList"></div>
+        <div class="rxd-f"><button type="button" class="small-btn danger" id="rxClearAll">Remove all highlights and notes</button></div></div>
     </div>`;
   }
 
@@ -521,39 +526,158 @@
       paintRx();
     });
     clearInterval(rxTimer); rxTimer = setInterval(paintRx, 250); paintRx();
-    // highlighter
-    setupHighlighter(left);
+    // highlights, notes and text size
+    (S.hl || []).forEach(paintMark);
+    paintNoteCount(); applyFs();
+    left.addEventListener("scroll", hlScrollHide); right.addEventListener("scroll", hlScrollHide);
     if (S.res["5"]) showEvidence(S.res["5"]);
   }
 
-  function setupHighlighter(root) {
-    const pop = $("#hlpop"); let range = null, active = null;
-    const hide = () => { pop.hidden = true; range = null; active = null; };
-    const place = (r) => {
-      const b = r.getBoundingClientRect(); pop.hidden = false;
-      const w = pop.offsetWidth;
-      pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, b.left + b.width / 2 - w / 2)) + "px";
-      pop.style.top = Math.max(60, b.top - 48) + "px";
-    };
-    const onSel = () => setTimeout(() => {
-      const sel = getSelection();
-      if (!sel || sel.isCollapsed || !sel.toString().trim() || !root.contains(sel.anchorNode)) return;
-      range = sel.getRangeAt(0).cloneRange(); active = null; place(range);
-    }, 10);
-    root.addEventListener("mouseup", onSel); root.addEventListener("touchend", onSel);
-    document.addEventListener("selectionchange", () => { const sel = getSelection(); if (sel && !sel.isCollapsed && root.contains(sel.anchorNode)) { range = sel.getRangeAt(0).cloneRange(); place(range); } });
-    root.addEventListener("click", (e) => { const m = e.target.closest("mark.uh"); if (m) { active = m; range = null; const r = document.createRange(); r.selectNode(m); place(r); } });
-    root.addEventListener("scroll", hide);
-    document.addEventListener("pointerdown", (e) => { if (!pop.contains(e.target) && !e.target.closest("mark.uh")) setTimeout(() => { if (!getSelection().toString()) hide(); }, 0); });
-    pop.addEventListener("pointerdown", (e) => e.preventDefault());
-    pop.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-hl]"); if (!b) return;
-      if (b.dataset.hl === "x") { if (active) unwrap(active); hide(); return; }
-      if (active) { active.className = "uh " + b.dataset.hl; hide(); return; }
-      if (range) wrapRange(range, "uh " + b.dataset.hl);
-      getSelection().removeAllRanges(); hide();
-    });
+  /* ---------- highlights and notes on the reading screen (passage, questions and instructions) ----------
+     Saved on this device for this unit as character positions, so they come back after leaving or reloading. */
+  const HL_SKIP = "input,select,textarea,button,option,.slot,.actions,.score,.msg";
+  const hlRoot = (c) => (c === "p" ? $("#rxLeft .passage") : $("#ex-5"));
+  function hlNodes(root) {
+    const out = [];
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (t) => { const k = t.parentElement && t.parentElement.closest(HL_SKIP); return k && root.contains(k) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } });
+    let pos = 0, t;
+    while ((t = w.nextNode())) { out.push([t, pos]); pos += t.length; }
+    return out;
   }
+  function rangeOffsets(root, r) {
+    let st = null, en = null;
+    for (const [t, pos] of hlNodes(root)) {
+      if (!r.intersectsNode(t)) continue;
+      const a = t === r.startContainer ? r.startOffset : 0, b = t === r.endContainer ? r.endOffset : t.length;
+      if (b <= a) continue;
+      if (st === null) st = pos + a;
+      en = pos + b;
+    }
+    return st === null || en <= st ? null : [st, en];
+  }
+  function paintMark(h) {
+    const root = hlRoot(h.c); if (!root) return;
+    const made = [];
+    for (const [t, pos] of hlNodes(root)) {
+      const a = Math.max(0, h.s - pos), b = Math.min(t.length, h.e - pos);
+      if (a >= b || !t.nodeValue.slice(a, b).trim()) continue;
+      let mid = t; if (a > 0) mid = t.splitText(a); if (b - a < mid.length) mid.splitText(b - a);
+      const m = document.createElement("mark"); m.dataset.h = h.id;
+      mid.parentNode.insertBefore(m, mid); m.appendChild(mid); made.push(m);
+    }
+    styleMark(h);
+  }
+  function styleMark(h) {
+    const ms = $$(`mark[data-h="${h.id}"]`);
+    ms.forEach((m, i) => { m.className = "uh " + h.col + (h.note ? " noted" : "") + (h.note && i === ms.length - 1 ? " nlast" : ""); if (h.note) m.title = h.note; else m.removeAttribute("title"); });
+  }
+  const hlFind = (id) => (S.hl || []).find((x) => x.id === id);
+  function hlRemove(id) { $$(`mark[data-h="${id}"]`).forEach(unwrap); S.hl = (S.hl || []).filter((x) => x.id !== id); save(); paintNoteCount(); }
+  function paintNoteCount() {
+    const n = (S.hl || []).filter((x) => x.note).length, b = $("#rxNoteN"); if (b) b.textContent = n;
+    const d = $("#rxDrawer"); if (d && !d.hidden) drawNotes();
+  }
+  let HLSEL = null, HLACT = null, NOTEID = null, HLAT = 0;
+  const hlScrollHide = () => { if (Date.now() - HLAT > 400) hlHide(); };
+  function hlHide() { const p = $("#hlpop"); if (p) p.hidden = true; HLSEL = null; HLACT = null; }
+  function hlPlace(rect, mode) {
+    const pop = $("#hlpop"); if (!pop) return;
+    pop.classList.toggle("on-mark", mode === "mark"); pop.hidden = false; HLAT = Date.now();
+    const w = pop.offsetWidth;
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, rect.left + rect.width / 2 - w / 2)) + "px";
+    pop.style.top = Math.max(62, Math.min(window.innerHeight - 110, rect.top > 110 ? rect.top - 50 : rect.bottom + 10)) + "px";
+  }
+  function selInfo() {
+    const sel = getSelection();
+    if (!$("#rx") || !sel || sel.isCollapsed || !sel.rangeCount || !sel.toString().trim()) return null;
+    const r = sel.getRangeAt(0);
+    for (const c of ["p", "q"]) {
+      const root = hlRoot(c);
+      if (root && root.contains(r.startContainer) && root.contains(r.endContainer)) {
+        const el = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement;
+        if (el && el.closest("input,select,textarea,button")) return null;
+        return { c, r: r.cloneRange() };
+      }
+    }
+    return null;
+  }
+  let selT = null;
+  const onSelect = () => { clearTimeout(selT); selT = setTimeout(() => { const i = selInfo(); if (i) { HLSEL = i; HLACT = null; hlPlace(i.r.getBoundingClientRect(), "sel"); } }, 120); };
+  document.addEventListener("mouseup", onSelect); document.addEventListener("touchend", onSelect); document.addEventListener("keyup", onSelect);
+  document.addEventListener("selectionchange", () => { if ($("#rx") && !getSelection().isCollapsed) onSelect(); });
+  document.addEventListener("pointerdown", (e) => {
+    const pop = $("#hlpop"); if (!pop || pop.hidden) return;
+    if (pop.contains(e.target) || e.target.closest("mark.uh")) return;
+    setTimeout(() => { if (!selInfo()) hlHide(); }, 0);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { hlHide(); const n = $("#rxNote"); if (n) n.hidden = true; } });
+  document.addEventListener("click", (e) => {
+    if (!$("#rx")) return;
+    const m = e.target.closest("mark.uh");
+    if (m && !e.target.closest("input,select,textarea,button") && getSelection().isCollapsed) {
+      const h = hlFind(m.dataset.h); if (!h) return;
+      HLACT = h.id; HLSEL = null; hlPlace(m.getBoundingClientRect(), "mark"); return;
+    }
+    const b = e.target.closest("#hlpop [data-hl]");
+    if (b) {
+      const k = b.dataset.hl;
+      if (k === "x") { if (HLACT) hlRemove(HLACT); hlHide(); return; }
+      let h = HLACT ? hlFind(HLACT) : null;
+      if (!h && HLSEL) {
+        const off = rangeOffsets(hlRoot(HLSEL.c), HLSEL.r);
+        if (off) {
+          h = { id: "h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), c: HLSEL.c, s: off[0], e: off[1], col: k === "note" ? "y" : k, note: "", q: HLSEL.r.toString().replace(/\s+/g, " ").trim().slice(0, 120) };
+          S.hl = (S.hl || []).concat(h); paintMark(h); save();
+        }
+        getSelection().removeAllRanges();
+      }
+      if (!h) { hlHide(); return; }
+      if (k === "note") { hlHide(); openNote(h.id); return; }
+      h.col = k; styleMark(h); save(); hlHide(); return;
+    }
+    const fs = e.target.closest("[data-fs]"); if (fs) { setFs(+fs.dataset.fs); return; }
+    if (e.target.closest("#rxNotesBtn")) { const d = $("#rxDrawer"); d.hidden = !d.hidden; if (!d.hidden) drawNotes(); return; }
+    if (e.target.closest("#rxDrawerX")) { $("#rxDrawer").hidden = true; return; }
+    if (e.target.closest("#rxClearAll")) {
+      if (!(S.hl || []).length || !confirm("Remove all your highlights and notes for this reading?")) return;
+      (S.hl || []).slice().forEach((h) => hlRemove(h.id)); drawNotes(); return;
+    }
+    const go = e.target.closest("[data-go]");
+    if (go) { const m1 = $(`mark[data-h="${go.dataset.go}"]`); if (m1) { m1.scrollIntoView({ block: "center", behavior: "smooth" }); m1.classList.remove("flash"); void m1.offsetWidth; m1.classList.add("flash"); } if (window.innerWidth < 860) $("#rxDrawer").hidden = true; return; }
+    const ed = e.target.closest("[data-editnote]"); if (ed) { openNote(ed.dataset.editnote); return; }
+    if (e.target.closest("#rxNoteSave")) { const h = hlFind(NOTEID); if (h) { h.note = $("#rxNoteT").value.trim(); styleMark(h); save(); paintNoteCount(); } $("#rxNote").hidden = true; return; }
+    if (e.target.closest("#rxNoteDel")) { const h = hlFind(NOTEID); if (h) { h.note = ""; styleMark(h); save(); paintNoteCount(); } $("#rxNote").hidden = true; return; }
+    if (e.target.closest("#rxNoteX")) { $("#rxNote").hidden = true; return; }
+  });
+  function openNote(id) {
+    const h = hlFind(id), box = $("#rxNote"); if (!h || !box) return;
+    NOTEID = id; $("#rxNoteQ").textContent = "“" + h.q + (h.q.length >= 120 ? "…" : "") + "”"; $("#rxNoteT").value = h.note || "";
+    $("#rxNoteDel").hidden = !h.note; box.hidden = false;
+    const m = $(`mark[data-h="${id}"]`);
+    if (m && window.innerWidth >= 860) {
+      const r = m.getBoundingClientRect(), w = box.offsetWidth, hgt = box.offsetHeight;
+      box.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + "px";
+      box.style.top = Math.max(64, Math.min(window.innerHeight - hgt - 8, r.bottom + 8)) + "px";
+    } else { box.style.left = ""; box.style.top = ""; }
+    setTimeout(() => $("#rxNoteT").focus(), 0);
+  }
+  function drawNotes() {
+    const list = $("#rxDrawerList"); if (!list) return;
+    const notes = (S.hl || []).filter((x) => x.note).sort((a, b) => (a.c === b.c ? a.s - b.s : a.c === "p" ? -1 : 1));
+    list.innerHTML = notes.length ? notes.map((h) => `<div class="rxd-it"><div class="rxd-q">${h.c === "p" ? "Passage" : "Questions"} · “${esc(h.q)}”</div><div class="rxd-n">${esc(h.note)}</div>
+        <div class="rxd-a"><button type="button" class="small-btn" data-go="${h.id}">Show in text</button><button type="button" class="small-btn" data-editnote="${h.id}">Edit</button></div></div>`).join("")
+      : `<p class="msg">No notes yet. Select any words in the passage or the questions and press <b>📝 Note</b>.</p>`;
+  }
+  /* text size for the passage and the questions; remembered on this device */
+  const FS = [0.85, 1, 1.15, 1.3, 1.5];
+  let fsI = (() => { try { const v = +localStorage.getItem("rgn:rxsize"); const i = FS.indexOf(v); return i < 0 ? 1 : i; } catch (e) { return 1; } })();
+  function applyFs() {
+    const rx = $("#rx"); if (!rx) return;
+    rx.style.setProperty("--rxfs", FS[fsI]);
+    const l = $("#rxFs"); if (l) l.textContent = Math.round(FS[fsI] * 100) + "%";
+    $$("[data-fs]").forEach((b) => (b.disabled = (+b.dataset.fs < 0 && fsI === 0) || (+b.dataset.fs > 0 && fsI === FS.length - 1)));
+  }
+  function setFs(d) { fsI = Math.max(0, Math.min(FS.length - 1, fsI + d)); try { localStorage.setItem("rgn:rxsize", FS[fsI]); } catch (e) {} applyFs(); hlHide(); }
   function wrapRange(r, cls) {
     const m = document.createElement("mark"); m.className = cls;
     try { r.surroundContents(m); } catch (e) { m.appendChild(r.extractContents()); r.insertNode(m); }
