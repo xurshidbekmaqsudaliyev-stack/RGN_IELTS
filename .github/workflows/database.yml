@@ -15,8 +15,6 @@ jobs:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-      ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
@@ -33,16 +31,7 @@ jobs:
       - name: Apply migrations
         run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --include-all --yes
       - name: Deploy edge functions
-        run: |
-          supabase functions deploy teacher --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
-          supabase functions deploy writing-alert --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
-      - name: Email alert settings (RESEND_API_KEY and ALERT_EMAIL)
-        run: |
-          if [ -n "$RESEND_API_KEY" ] && [ -n "$ALERT_EMAIL" ]; then
-            supabase secrets set RESEND_API_KEY="$RESEND_API_KEY" ALERT_EMAIL="$ALERT_EMAIL"
-          else
-            echo "::notice::Writing email alerts are off until the RESEND_API_KEY and ALERT_EMAIL secrets are added."
-          fi
+        run: supabase functions deploy teacher --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
       - name: Turn off public sign-up (only the teacher creates accounts)
         run: |
           code=$(curl -sS -o /tmp/out.txt -w '%{http_code}' -X PATCH \
