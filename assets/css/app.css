@@ -59,6 +59,11 @@ button{cursor:pointer}
 .scard .s{font-size:13px;color:var(--muted)}
 .scard .st{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
 .scard .st.done{color:var(--ok)}
+.scard .st.warn{color:var(--warn);font-weight:800}
+.unsentbar{margin:16px 0 0;padding:12px 14px;border-radius:14px;background:var(--warn-soft,#fff4e0);border:1px solid var(--warn);font-size:15px;line-height:1.5}
+.unsentbar a{display:inline-block;margin:2px 6px 2px 0;padding:2px 10px;border-radius:999px;background:var(--card);border:1px solid var(--warn);color:var(--ink);font-weight:700;font-size:14px;text-decoration:none}
+.unsentbar .msg{margin-top:4px}
+.unsent-note{flex-basis:100%;color:var(--warn);font-weight:700;font-size:14px}
 
 /* section page */
 .shead{padding:24px 0 6px}

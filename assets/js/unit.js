@@ -10,7 +10,12 @@
   const PAD = String(UNO).padStart(2, "0");
   const HWID = /^[0-9a-f-]{36}$/.test(params.get("hw") || "") ? params.get("hw") : null;
   const STORE_KEY = "rgn:unit" + PAD + (HWID ? ":hw:" + HWID : "");
-  let WHO = null, HWA = null, HWDONE = new Set(), HWLAST = null, WROWS = {};
+  let WHO = null, HWA = null, HWDONE = new Set(), HWLAST = null, WROWS = {}, SENT = new Set();
+  const isStudent = () => !!(WHO && WHO.role === "student");
+  // what the teacher has actually received (students); on the teacher's own account, what was checked here
+  const sentSet = () => (HWA ? HWDONE : SENT);
+  const isDone = (id) => (isStudent() ? sentSet().has(id) : !!S.first[id]);
+  const openBtn = () => (isStudent() ? "Send answers &amp; show model answers" : "Show model answers");
   /* Students see only Part 2 (homework) sections, plus any classwork section their teacher set as homework.
      Classwork is done on the paper worksheet. ALLOWED = null means the full unit (teacher). */
   const STUDENTS_SEE_HOMEWORK_ONLY = true;
@@ -40,6 +45,7 @@
         : await RGN.sb.rpc("check_answers", { p_unit: UNO, p_ex: ex, p_responses: responses });
       if (error) throw new Error(error.message);
       if (student && HWA) { HWDONE.add(ex); HWLAST = new Date().toISOString(); }
+      if (student) SENT.add(ex);
       return data;
     }
     const r = await fetch(CFG.supabaseUrl + "/rest/v1/rpc/check_answers", {
@@ -126,11 +132,11 @@
             <div class="slot"></div></div></li>`).join("")}</ol>`;
         break;
     }
-    const btn = ex.kind === "open" ? "Show model answers" : "Check answers";
+    const btn = ex.kind === "open" ? openBtn() : "Check answers";
     return `<div class="ex" id="ex-${ex.id}" data-ex="${ex.id}">
       <div class="exh"><span class="code">${ex.id}</span><h3>${ex.title}</h3></div>
       ${ex.instr ? `<p class="instr">${ex.instr}</p>` : ""}${body}
-      <div class="actions"><button class="btn" data-act="check">${btn}</button><span class="score" hidden></span><span class="msg"></span></div></div>`;
+      <div class="actions"><button class="btn" data-act="check">${btn}</button><span class="score" hidden></span><span class="msg"></span><span class="unsent-note" hidden>⚠ Not sent to your teacher yet. Press <b>${ex.kind === "open" ? "Send answers" : "Check answers"}</b>.</span></div></div>`;
   }
 
   function collect(el) {
@@ -143,6 +149,9 @@
   }
 
   function bindInputs(el, exId) {
+    const touched = () => { if (isStudent() && !el.classList.contains("locked")) { S.unsent = S.unsent || {}; S.unsent[exId] = 1; save(); paintUnsent(); } };
+    ["input", "change"].forEach((t) => el.addEventListener(t, (e) => { if (e.target.matches && e.target.matches("[data-i]")) touched(); }));
+    el.addEventListener("click", (e) => { if (e.target.closest("button.opt, .box button")) setTimeout(touched, 0); });
     el.addEventListener("input", (e) => {
       const x = e.target;
       if (x.dataset && x.dataset.i) { ans(exId)[x.dataset.i] = x.value; save(); markUsed(el); clearMark(x); }
@@ -253,12 +262,13 @@
       const res = await check(ex.id, responses);
       S.res[ex.id] = res;
       if (!S.first[ex.id]) S.first[ex.id] = { score: res.score, total: res.total, at: Date.now() };
+      if (S.unsent) delete S.unsent[ex.id];
       save();
       showResult(el, ex.id, res, ex.kind);
       el.classList.add("locked");
       btn.disabled = false; btn.textContent = ex.kind === "open" ? "Hide model answers" : "Try again";
       btn.dataset.act = "retry";
-      updateProgress();
+      updateProgress(); paintUnsent();
     } catch (e) {
       btn.disabled = false; msg.className = "msg err";
       msg.textContent = "Could not check right now. Check your internet connection and try again.";
@@ -273,7 +283,7 @@
     $$(".slot", el).forEach((s) => (s.innerHTML = ""));
     if (ex.id === "5") $$("#rxLeft mark.ev").forEach(unwrap);
     const btn = $("[data-act]", el);
-    btn.dataset.act = "check"; btn.dataset.warned = ""; btn.textContent = ex.kind === "open" ? "Show model answers" : "Check answers";
+    btn.dataset.act = "check"; btn.dataset.warned = ""; btn.innerHTML = ex.kind === "open" ? openBtn() : "Check answers";
     $(".score", el).hidden = true; $(".msg", el).textContent = "";
     delete S.res[ex.id]; save();
     if (ex.id === "5") { RX = null; if ($("#rxTimer")) { RX = { end: Date.now() + 20 * 60000, paused: false, left: 20 * 60 }; paintRx(); } }
@@ -368,7 +378,7 @@
       if (up.error) throw up.error;
       WROWS[task] = up.data; HWDONE.add("w:" + task); HWLAST = up.data.submitted_at;
       const box = btn.closest("[data-sub]"); box.outerHTML = submitBox(task, btn.dataset.field);
-      lockWriting();
+      lockWriting(); paintUnsent();
     } catch (e) { btn.disabled = false; msg.className = "msg err"; msg.textContent = "Could not submit: " + (e.message || e); }
   }
   function lockWriting() {
@@ -632,9 +642,10 @@
   }
   function allExercises() { return shown().flatMap(exercisesOf); }
   function updateProgress() {
-    const all = allExercises(), done = all.filter((e) => S.first[e.id]).length;
+    let all = allExercises(), done = all.filter((e) => isDone(e.id)).length;
+    if (isStudent() && HWA) { const r = HW.req(U, HWA.sections); all = r; done = r.filter((x) => HWDONE.has(x.key)).length; }   // same count as the homework banner
     const b = $("#pbar"); if (b) b.style.width = Math.round((100 * done) / all.length) + "%";
-    const t = $("#ptxt"); if (t) t.textContent = `${done} / ${all.length} exercises`;
+    const t = $("#ptxt"); if (t) t.textContent = isStudent() ? `${done} / ${all.length} sent to teacher` : `${done} / ${all.length} exercises`;
   }
 
   function topBar(back, title, sub) {
@@ -656,9 +667,10 @@
         const r = reqs.filter((x) => x.sec === s.id), d = r.filter((x) => HWDONE.has(x.key)).length;
         st = d === r.length ? `<span class="st done">✓ Done</span>` : `<span class="st">${d} / ${r.length}</span>`;
       } else if (!HWA) {
-        const ex = exercisesOf(s), d = ex.filter((e) => S.first[e.id]).length;
+        const ex = exercisesOf(s), d = ex.filter((e) => isDone(e.id)).length;
         st = ex.length ? (d === ex.length ? `<span class="st done">✓ Done</span>` : `<span class="st">${d} / ${ex.length}</span>`) : "";
       }
+      if (unsentIn(s).length) st = `<span class="st warn">⚠ Not sent</span>`;
       return `<a class="scard${isHw ? " hwc" : ""}" href="#s=${s.id}"><span class="num">${String(s.num).padStart(2, "0")}</span><div><div class="t">${s.title}${isHw ? ` <span class="hwtag">Homework</span>` : ""}</div><div class="s">${s.sub}</div></div>${st}</a>`;
     };
     const hwBanner = HWA ? (() => { const st = HW.status(HWA, reqs, HWDONE, HWLAST); return `<div class="hwbanner ${st.code}"><div><b>Homework</b> · due ${HW.fmtDue(HWA.due_at)}${HWA.allow_late ? "" : " · no late work"}</div><div class="hwst">${st.label}</div></div>`; })() : "";
@@ -667,13 +679,13 @@
         ${ALLOWED ? `<p>Band 6.0 → 7.0+ · your homework for this unit. Classwork is in your paper worksheet.</p>`
           : `<p>Band 6.0 → 7.0+ · work through the sections in order, or jump to your homework.</p>
         <div class="chips"><span class="chip fill">${nw} words</span><span class="chip">${nc} chunks</span><span class="chip">Reading Passage ${U.sections[4].reading.no}</span>${WHO && WHO.role === "teacher" ? `<a class="chip" href="lesson.html?u=${U.no}&v=20" target="_blank" rel="noopener">Smartboard lesson ↗</a>` : ""}</div>`}</section>
-      ${hwBanner}
+      ${hwBanner}<div id="unsentbar"></div>
       ${ALLOWED ? (() => { const p1 = shown().filter((s) => s.part === 1), p2 = shown().filter((s) => s.part === 2);
           return `${p1.length ? `<div class="part">Set as homework</div><div class="slist">${p1.map(card).join("")}</div>` : ""}<div class="part">Homework</div><div class="slist">${p2.map(card).join("")}</div>`; })()
         : `<div class="part">Part 1 · Classwork</div><div class="slist">${U.sections.filter((s) => s.part === 1).map(card).join("")}</div>
       <div class="part">Part 2 · Homework</div><div class="slist">${U.sections.filter((s) => s.part === 2).map(card).join("")}</div>`}
-      <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS · ${WHO && WHO.role === "student" ? "your answers are saved to your account" : "your answers are saved on this device"}</div></main>`;
-    updateProgress();
+      <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS · ${WHO && WHO.role === "student" ? "answers reach your teacher when you press Check answers" : "your answers are saved on this device"}</div></main>`;
+    updateProgress(); paintUnsent();
   }
 
   function section(id) {
@@ -706,7 +718,7 @@
     if (s.reading) {
       app.innerHTML = topBar("#", `Unit ${U.no} · ${U.topic}`, `${String(s.num).padStart(2, "0")} · ${s.title}`) + `<main class="rx-wrap">${body}</main>`;
     } else app.innerHTML = topBar("#", `Unit ${U.no} · ${U.topic}`, `${String(s.num).padStart(2, "0")} · ${s.title}`) +
-      `<main class="wrap"><section class="shead"><div class="kick">${s.part === 1 ? "Part 1 · Classwork" : "Part 2 · Homework"} · ${String(s.num).padStart(2, "0")}${HWA && HWA.sections.includes(s.id) ? ` · <span class="hwtag">Homework · due ${HW.fmtDue(HWA.due_at)}</span>` : ""}</div><h2>${s.title}</h2><p>${s.sub}</p></section>${body}${nav}
+      `<main class="wrap"><div id="unsentbar"></div><section class="shead"><div class="kick">${s.part === 1 ? "Part 1 · Classwork" : "Part 2 · Homework"} · ${String(s.num).padStart(2, "0")}${HWA && HWA.sections.includes(s.id) ? ` · <span class="hwtag">Homework · due ${HW.fmtDue(HWA.due_at)}</span>` : ""}</div><h2>${s.title}</h2><p>${s.sub}</p></section>${body}${nav}
       <div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS</div></main>`;
     window.scrollTo(0, 0);
 
@@ -714,8 +726,32 @@
     if (s.reading) { mountExercise($("#ex-5"), { id: "5", kind: "reading" }); mountReading(s.reading); } else { document.body.classList.remove("rx-on"); clearInterval(rxTimer); }
     bindSectionExtras(s);
     lockWriting();
-    updateProgress();
+    updateProgress(); paintUnsent();
   }
+
+  /* ---------- answers typed but not sent to the teacher ---------- */
+  const hasAns = (id) => Object.values(S.ans[id] || {}).some((v) => String(v || "").trim());
+  function unsentEx(id) { return isStudent() && ((S.unsent && S.unsent[id]) || (!sentSet().has(id) && hasAns(id) && !S.res[id])); }
+  const W_TASKS = [["task1", "task1", "Writing Task 1"], ["writing", "essay", "Writing Task 2"]];
+  function unsentWriting(secId) {
+    if (!isStudent() || !HWA) return [];
+    return W_TASKS.filter(([sec, field]) => sec === secId && HWA.sections.includes(sec) && words(S.w[field]) > 0 && !(WROWS[sec === "task1" ? "task1" : "task2"] && WROWS[sec === "task1" ? "task1" : "task2"].submitted_at));
+  }
+  function unsentIn(s) {
+    if (!isStudent()) return [];
+    const ex = exercisesOf(s).filter((e) => unsentEx(e.id)).map((e) => ({ sec: s, label: e.id, how: "Check answers" }));
+    return ex.concat(unsentWriting(s.id).map((w) => ({ sec: s, label: w[2], how: "Submit to teacher" })));
+  }
+  function allUnsent() { return shown().flatMap(unsentIn); }
+  function paintUnsent() {
+    if (!isStudent()) return;
+    $$(".ex[data-ex]").forEach((el) => { const n = $(".unsent-note", el); if (n) n.hidden = !unsentEx(el.dataset.ex); });
+    const bar = $("#unsentbar"); if (!bar) return;
+    const list = allUnsent();
+    bar.innerHTML = list.length ? `<div class="unsentbar"><b>⚠ Not sent to your teacher yet:</b> ${list.map((x) => `<a href="#s=${x.sec.id}">${esc(x.label)} · ${esc(x.sec.title)}</a>`).join(" ")}
+      <div class="msg">Typing only saves on this device. Open it and press <b>Check answers</b> (or <b>Send answers</b>, or <b>Submit to teacher</b> for writing).</div></div>` : "";
+  }
+  window.addEventListener("beforeunload", (e) => { if (U && allUnsent().length) { e.preventDefault(); e.returnValue = ""; } });
 
   function bindSectionExtras(s) {
     const main = $("main");
@@ -746,7 +782,7 @@
     });
     main.addEventListener("input", (e) => {
       const w = e.target.closest("[data-w]");
-      if (w) { S.w[w.dataset.w] = w.value; save(); const c = $(`[data-wc="${w.dataset.w}"]`); if (c) c.textContent = words(w.value); }
+      if (w) { S.w[w.dataset.w] = w.value; save(); const c = $(`[data-wc="${w.dataset.w}"]`); if (c) c.textContent = words(w.value); paintUnsent(); }
     });
   }
 
@@ -796,6 +832,10 @@
       if (!hwId && WHO.role === "student") {
         const { data } = await RGN.sb.from("assignments").select("id").eq("kind", "unit").eq("unit", UNO).order("created_at", { ascending: false }).limit(1);
         if (data && data[0]) hwId = data[0].id;
+      }
+      if (!hwId && WHO.role === "student") {
+        const { data } = await RGN.sb.from("attempts").select("ex").eq("unit", UNO).eq("student_id", WHO.user.id);
+        (data || []).forEach((x) => SENT.add(x.ex));
       }
       if (hwId && WHO.role === "student") {
         const [a, at, w] = await Promise.all([
