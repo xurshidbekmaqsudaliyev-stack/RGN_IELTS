@@ -79,7 +79,7 @@ button{cursor:pointer}
 /* vocab / chunk study */
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 6px}
 .toggle{display:inline-flex;align-items:center;gap:8px;font-size:14px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
-.toggle input{accent-color:var(--acc);width:16px;height:16px}
+.toggle input{width:20px;height:20px}
 .grp{margin:22px 0 8px;font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--sec);text-transform:uppercase}
 .wcard{border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:0 0 10px;background:var(--card)}
 .wcard .w{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
@@ -125,6 +125,15 @@ select{width:100%;padding:10px 12px;border:1px solid var(--line2);border-radius:
 textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;resize:vertical;font-size:16px;line-height:1.5}
 textarea.big{min-height:360px;font-family:var(--serif);font-size:16.5px}
 input.line{width:100%;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;font-size:16px}
+/* date and time boxes: iPhone draws them wider than the screen and centres the text; make them behave like other boxes */
+input[type="date"].line,input[type="time"].line{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:46px;line-height:1.35;text-align:left}
+input[type="date"].line::-webkit-date-and-time-value,input[type="time"].line::-webkit-date-and-time-value{text-align:left;margin:0}
+.plan > div{min-width:0}
+/* tick boxes look the same everywhere: iPhone fills empty ones black in dark mode */
+input[type="checkbox"]{-webkit-appearance:none;appearance:none;flex:none;margin:0;width:22px;height:22px;border:2px solid var(--line2);border-radius:6px;background:var(--field) center/14px 14px no-repeat;cursor:pointer;vertical-align:middle;transition:background-color .12s,border-color .12s}
+input[type="checkbox"]:checked{background-color:var(--acc-fill);border-color:var(--acc-fill);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+input[type="checkbox"]:focus-visible{outline:3px solid var(--acc-soft);outline-offset:2px}
+input[type="checkbox"]:disabled{opacity:.5;cursor:default}
 .use{display:inline-block;font-size:13px;font-weight:700;color:var(--sec);margin:0 0 6px}
 .orig{display:block;margin:0 0 4px}
 
@@ -168,7 +177,7 @@ input.line{width:100%;padding:10px 12px;border:1px solid var(--line2);border-rad
 .wc b{color:var(--ink)}
 .checks{display:grid;gap:8px;margin-top:8px}
 .checks label{display:flex;gap:10px;align-items:flex-start;font-size:15px}
-.checks input{accent-color:var(--acc);width:18px;height:18px;margin-top:3px;flex:none}
+.checks input{margin-top:1px}
 .tip{border-left:4px solid var(--ter);background:var(--warm);border-radius:0 12px 12px 0;padding:12px 14px;margin:16px 0;font-size:15px}
 .model{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:14px 16px;margin:12px 0}
 .model h4{margin:0 0 6px;font-size:13px;letter-spacing:.1em;color:var(--sec);text-transform:uppercase}
@@ -232,7 +241,7 @@ body.zoom-on{overflow:hidden}
 .bank .t{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
 .bank .q{font-family:var(--serif);font-size:16.5px;margin:6px 0}
 .done-row{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:6px}
-.done-row input{accent-color:var(--ok);width:18px;height:18px}
+.done-row input:checked{background-color:var(--ok-fill);border-color:var(--ok-fill)}
 @media (min-width:700px){
   .plan.two{grid-template-columns:1fr 1fr}
   .cards{grid-template-columns:1fr 1fr}

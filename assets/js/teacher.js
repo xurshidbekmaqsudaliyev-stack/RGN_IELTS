@@ -68,7 +68,7 @@
       <section class="shead"><div class="kick">Teacher area</div><h2>Homework</h2><p>Set unit homework from the course, or extra homework from your own files: interactive listening and reading tests, audio, PDFs and documents. It appears straight away on each student's homepage.</p></section>
       ${tabsHtml()}
       <div class="gcard" id="hwform"><div class="row"><h3>Set new homework</h3>
-          <div class="seg" style="margin-left:auto"><button data-mode="unit" class="${hwMode === "unit" ? "on" : ""}">Unit homework</button><button data-mode="extra" class="${hwMode === "extra" ? "on" : ""}">Extra homework (files)</button></div></div>
+          <div class="seg hwmode" style="margin-left:auto"><button data-mode="unit" class="${hwMode === "unit" ? "on" : ""}">Unit homework</button><button data-mode="extra" class="${hwMode === "extra" ? "on" : ""}">Extra homework (files)</button></div></div>
         <div class="plan two" style="margin-top:8px">
           <div><label class="msg" style="font-weight:700">Group</label><select id="hwg">${groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select></div>
           ${hwMode === "unit" ? `<div><label class="msg" style="font-weight:700">Unit</label><select id="hwu">${liveUnits.map((u) => `<option value="${u.no}">Unit ${u.no} · ${esc(u.topic)}</option>`).join("")}</select></div>`
