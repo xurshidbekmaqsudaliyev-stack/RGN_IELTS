@@ -457,7 +457,7 @@
     const paras = R.paras.map((p, i) => `<p data-para="${i + 1}">${R.labelled ? `<span class="pl">${LET[i]}</span>` : ""}${p}</p>`).join("");
     const nums = []; R.groups.forEach((g) => { for (let n = g.start; n <= g.end; n++) nums.push(n); });
     return `<div class="rx" id="rx">
-      <div class="rx-head"><div class="rx-t"><b>Reading Passage ${R.no}</b><span>Questions ${nums[0]}–${nums[nums.length - 1]} · about 20 minutes · <i>select any text to highlight it or add a note</i></span></div>
+      <div class="rx-head"><div class="rx-t"><b>Reading Passage ${R.no}</b><span>Questions ${nums[0]}–${nums[nums.length - 1]} · about 20 minutes · <i>select text to highlight it or add a note · click a highlight to change or remove it</i></span></div>
         <div class="rx-tools"><div class="rx-size" role="group" aria-label="Text size"><button type="button" data-fs="-1" aria-label="Smaller text">A−</button><span id="rxFs">100%</span><button type="button" data-fs="1" aria-label="Larger text">A+</button></div>
           <button type="button" class="rx-nbtn" id="rxNotesBtn">📝 Notes <b id="rxNoteN">0</b></button></div>
         <button class="rx-timer" id="rxTimer" title="Pause or resume the timer">20:00</button></div>
@@ -470,7 +470,7 @@
       </div>
       <div class="rx-foot"><div class="rx-track" id="rxTrack">${nums.map((n) => `<button class="nb" data-q="${n}">${n}</button>`).join("")}</div>
         <span class="rx-sum" id="rxSum"></span><button class="btn rx-check" id="rxCheck">✓ Check answers</button></div>
-      <div class="hlpop" id="hlpop" hidden><button type="button" data-hl="y" class="hy" aria-label="Yellow highlight"></button><button type="button" data-hl="g" class="hg" aria-label="Green highlight"></button><button type="button" data-hl="b" class="hb" aria-label="Blue highlight"></button><button type="button" data-hl="note" class="hn">📝 Note</button><button type="button" data-hl="x" class="hx" aria-label="Remove highlight">✕</button></div>
+      <div class="hlpop" id="hlpop" hidden><button type="button" data-hl="y" class="hy" aria-label="Yellow highlight"></button><button type="button" data-hl="g" class="hg" aria-label="Green highlight"></button><button type="button" data-hl="b" class="hb" aria-label="Blue highlight"></button><button type="button" data-hl="note" class="hn">📝 Note</button><button type="button" data-hl="x" class="hx" aria-label="Remove highlight">✕ Remove</button></div>
       <div class="rxnote" id="rxNote" hidden><div class="rxnote-q" id="rxNoteQ"></div><textarea id="rxNoteT" rows="4" placeholder="Write your note…"></textarea>
         <div class="rxnote-b"><button type="button" class="btn" id="rxNoteSave">Save note</button><button type="button" class="btn ghost" id="rxNoteDel">Delete note</button><button type="button" class="btn ghost" id="rxNoteX">Close</button></div></div>
       <div class="rxdrawer" id="rxDrawer" hidden><div class="rxd-h"><b>📝 Your notes</b><button type="button" id="rxDrawerX" aria-label="Close notes">✕</button></div><div class="rxd-list" id="rxDrawerList"></div>
@@ -600,18 +600,36 @@
     const sel = getSelection();
     if (!$("#rx") || !sel || sel.isCollapsed || !sel.rangeCount || !sel.toString().trim()) return null;
     const r = sel.getRangeAt(0);
-    for (const c of ["p", "q"]) {
+    const first = hlRoot("q") && hlRoot("q").contains(sel.anchorNode) ? "q" : "p";   // the pane where the drag started
+    for (const c of [first, first === "p" ? "q" : "p"]) {
       const root = hlRoot(c);
-      if (root && root.contains(r.startContainer) && root.contains(r.endContainer)) {
-        const el = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement;
-        if (el && el.closest("input,select,textarea,button")) return null;
-        return { c, r: r.cloneRange() };
-      }
+      if (!root) continue;
+      const inS = root.contains(r.startContainer), inE = root.contains(r.endContainer);
+      if (!inS && !inE) continue;
+      const cr = r.cloneRange();                       // a drag that runs past the pane still counts, up to the edge of the item it started in
+      const an = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+      const blk = (an && root.contains(an) && an.closest(".it, .instr, .lbox > div, .legend > div, .qh, p, td, th, h3, li")) || root;
+      const lim = root.contains(blk) ? blk : root;
+      if (!inS) cr.setStart(lim, 0);
+      if (!inE) cr.setEnd(lim, lim.childNodes.length);
+      const el = cr.commonAncestorContainer.nodeType === 1 ? cr.commonAncestorContainer : cr.commonAncestorContainer.parentElement;
+      if (el && el.closest("input,select,textarea,button")) return null;
+      if (!cr.toString().trim()) return null;
+      return { c, r: cr };
     }
     return null;
   }
   let selT = null;
-  const onSelect = () => { clearTimeout(selT); selT = setTimeout(() => { const i = selInfo(); if (i) { HLSEL = i; HLACT = null; hlPlace(i.r.getBoundingClientRect(), "sel"); } }, 120); };
+  const overlapIds = (i) => [...new Set($$("mark.uh", hlRoot(i.c)).filter((m) => i.r.intersectsNode(m)).map((m) => m.dataset.h))];
+  const onSelect = () => { clearTimeout(selT); selT = setTimeout(() => { const i = selInfo(); if (i) { HLSEL = i; HLACT = null; hlPlace(i.r.getBoundingClientRect(), overlapIds(i).length ? "mark" : "sel"); } }, 120); };
+  // right-click on selected or highlighted text opens the same menu (as in the computer-delivered exam)
+  document.addEventListener("contextmenu", (e) => {
+    if (!$("#rx") || e.target.closest("input,select,textarea")) return;
+    const m = e.target.closest("mark.uh");
+    const i = selInfo();
+    if (i) { e.preventDefault(); clearTimeout(selT); HLSEL = i; HLACT = null; hlPlace(i.r.getBoundingClientRect(), overlapIds(i).length ? "mark" : "sel"); return; }
+    if (m && hlFind(m.dataset.h)) { e.preventDefault(); HLACT = m.dataset.h; HLSEL = null; hlPlace(m.getBoundingClientRect(), "mark"); }
+  });
   document.addEventListener("mouseup", onSelect); document.addEventListener("touchend", onSelect); document.addEventListener("keyup", onSelect);
   document.addEventListener("selectionchange", () => { if ($("#rx") && !getSelection().isCollapsed) onSelect(); });
   document.addEventListener("pointerdown", (e) => {
@@ -630,7 +648,11 @@
     const b = e.target.closest("#hlpop [data-hl]");
     if (b) {
       const k = b.dataset.hl;
-      if (k === "x") { if (HLACT) hlRemove(HLACT); hlHide(); return; }
+      if (k === "x") {
+        if (HLACT) hlRemove(HLACT);
+        else if (HLSEL) { overlapIds(HLSEL).forEach(hlRemove); getSelection().removeAllRanges(); }
+        hlHide(); return;
+      }
       let h = HLACT ? hlFind(HLACT) : null;
       if (!h && HLSEL) {
         const off = rangeOffsets(hlRoot(HLSEL.c), HLSEL.r);

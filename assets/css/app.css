@@ -286,7 +286,7 @@ mark.uh.noted{text-decoration:underline dotted 2px;text-underline-offset:3px}
 mark.uh.nlast::after{content:"📝";font-size:.75em;margin-left:2px;vertical-align:super}
 mark.uh.flash{animation:flash 1.4s ease 1}
 .hlpop .hn{width:auto;height:28px;border-radius:999px;padding:0 10px;background:var(--panel);border-color:var(--line2);font-size:13px;font-weight:700;color:var(--ink)}
-.hlpop .hx{display:none}.hlpop.on-mark .hx{display:block}
+.hlpop .hx{display:none}.hlpop.on-mark .hx{display:block;width:auto;border-radius:999px;padding:0 10px;font-weight:700;color:var(--bad);border-color:var(--bad-line)}
 .rxnote{position:fixed;z-index:85;width:min(380px,calc(100vw - 16px));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 10px 28px rgba(27,35,51,.22)}
 .rxnote[hidden]{display:none}
 .rxnote-q{font-family:var(--serif);font-style:italic;font-size:14px;color:var(--muted);margin-bottom:8px;max-height:4.5em;overflow:hidden}
