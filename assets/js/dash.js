@@ -423,5 +423,16 @@
     main.addEventListener("change", async (e) => { if (e.target.id === "dgroup") { gid = e.target.value; await render(); } });
   }
 
-  window.Dash = { render: async (m, g, r) => { main = m; getCtx = g; reload = r; bind(); await render(); } };
+  window.Dash = {
+    render: async (m, g, r) => { main = m; getCtx = g; reload = r; bind(); await render(); },
+    // quiet reload when the teacher comes back to the page: same group, same view, same scroll position
+    refresh: async () => {
+      if (!main || !$("#dview") || document.querySelector(".dmodal")) return;
+      const y = window.scrollY;
+      try { await reload(); } catch (e) { return; }
+      main.style.minHeight = main.offsetHeight + "px";   // hold the page height so the view does not jump while it redraws
+      await render(); window.scrollTo(0, y);
+      setTimeout(() => { window.scrollTo(0, y); main.style.minHeight = ""; }, 800);
+    },
+  };
 })();

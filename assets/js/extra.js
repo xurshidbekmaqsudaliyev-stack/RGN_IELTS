@@ -85,16 +85,31 @@
   }
 
   /* ---------- an interactive test in a sandboxed frame ---------- */
-  const SHIM = `<script>(function(){try{window.localStorage.length}catch(e){var mk=function(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}};try{Object.defineProperty(window,"localStorage",{value:mk(),configurable:true});Object.defineProperty(window,"sessionStorage",{value:mk(),configurable:true})}catch(e2){}}})();<\/script>`;
+  /* Uploaded tests often save their answers in the browser. The safe frame has no storage of its own, so it gets
+     a stand-in: it starts from what this student saved last time for this test, and every change is sent back
+     here and kept on this device (rgn:xt:<student>:<homework>:<file>). sessionStorage stays for one visit only. */
+  const safeJson = (o) => JSON.stringify(o).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+  const shim = (init) => `<script>(function(){var INIT=${safeJson(init || {})};try{window.localStorage.length}catch(e){var mk=function(d,keep){var t;function sync(){if(!keep)return;clearTimeout(t);t=setTimeout(function(){try{parent.postMessage({rgn:"ls",data:d},"*")}catch(x){}},300)}return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v);sync()},removeItem:function(k){delete d[k];sync()},clear:function(){d={};sync()},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}};try{Object.defineProperty(window,"localStorage",{value:mk(INIT,true),configurable:true})}catch(e2){}try{Object.defineProperty(window,"sessionStorage",{value:mk({},false),configurable:true})}catch(e3){}}})();<\/script>`;
+  const testKey = (f) => `rgn:xt:${who.user.id}:${A.id}:${f.key}`;
+  function testSaved(f) {
+    try { const o = JSON.parse(localStorage.getItem(testKey(f)) || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  }
+  function keepTestSave(f, data) {
+    if (!data || typeof data !== "object" || Array.isArray(data)) return;
+    const clean = {}; let size = 0;
+    for (const k of Object.keys(data)) { const v = String(data[k]); size += k.length + v.length; clean[String(k)] = v; }
+    if (size > 400000) return;   // a test should never need this much; ignore rather than fill the phone
+    try { localStorage.setItem(testKey(f), JSON.stringify(clean)); } catch (e) {}
+  }
   const REPORTER = `<script>(function(){var R1=/Score[:\\s]+(\\d{1,3})\\s*(?:\\/|out of)\\s*(\\d{1,3})/i,R2=/scored\\s+(\\d{1,3})\\s+out of\\s+(\\d{1,3})/i,base=null,sent=null,tm;
 function find(){var t=(document.body&&document.body.innerText)||"";var m=t.match(R1)||t.match(R2);return m?[+m[1],+m[2]]:null}
 function scan(){var m=find();if(!m)return;var k=m.join("/");if(k===base||k===sent)return;if(m[1]>0&&m[0]<=m[1]){sent=k;base=null;parent.postMessage({rgn:"score",score:m[0],total:m[1]},"*")}}
 function size(){var d=document.documentElement,b=document.body;var w=Math.max(d.scrollWidth,b?b.scrollWidth:0);if(window.__rgnW!==w){window.__rgnW=w;parent.postMessage({rgn:"size",w:w},"*")}}
 window.addEventListener("load",function(){size();setTimeout(size,600);var m=find();base=m?m.join("/"):null;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(scan,500)}).observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["style","class","disabled"]})});})();<\/script>`;
 
-  function inject(html) {
+  function inject(html, saved) {
     let h = html;
-    const head = h.match(/<head[^>]*>/i);
+    const head = h.match(/<head[^>]*>/i), SHIM = shim(saved);
     h = head ? h.replace(head[0], head[0] + SHIM) : SHIM + h;
     const i = h.toLowerCase().lastIndexOf("</body>");
     return i >= 0 ? h.slice(0, i) + REPORTER + h.slice(i) : h + REPORTER;
@@ -157,6 +172,9 @@ window.addEventListener("load",function(){size();setTimeout(size,600);var m=find
     $("#vnx").onclick = () => { const n = $("#vnote"); n.hidden = true; n.dataset.closed = "1"; };
     window.addEventListener("resize", () => { clearTimeout(refit.t); refit.t = setTimeout(refit, 150); });
     window.addEventListener("message", (e) => {
+      if (e.source === frame.contentWindow && e.data && e.data.rgn === "ls") keepTestSave(f, e.data.data);
+    });
+    window.addEventListener("message", (e) => {
       if (e.source !== frame.contentWindow || !e.data || e.data.rgn !== "size") return;
       const w = Math.round(+e.data.w);
       if (w > 0 && w < 4000 && w !== testW) { testW = w; refit(); }
@@ -177,7 +195,7 @@ window.addEventListener("load",function(){size();setTimeout(size,600);var m=find
       if (error) throw error;
       const html = await data.text();
       const au = $("#vaud"); if (au && audioFor(f, html)) au.hidden = false;
-      frame.srcdoc = inject(html);
+      frame.srcdoc = inject(html, testSaved(f));
     } catch (err) {
       frame.srcdoc = `<p style="font:16px sans-serif;padding:30px">Could not open this test. ${esc(RGN.friendly(err))}</p>`;
     }
@@ -320,5 +338,20 @@ window.addEventListener("load",function(){size();setTimeout(size,600);var m=find
     A = data;
     await loadAttempts();
     if (FI != null && !isNaN(FI)) await renderViewer(FI); else await renderList();
+    // the list: new files, deadline changes and done marks show when the student comes back;
+    // the download links are made again after 3 hours, before they run out (4 hours)
+    let drawnAt = Date.now();
+    if (window.RGNFresh && isStudent() && (FI == null || isNaN(FI))) RGNFresh.onReturn(async () => {
+      const before = JSON.stringify([A, attempts]);
+      const r = await RGN.sb.from("assignments").select("*").eq("id", HWID).maybeSingle();
+      if (r.error || !r.data) return;
+      const at = await RGN.sb.from("attempts").select("ex, score, total, created_at").eq("assignment_id", HWID).eq("student_id", who.user.id);
+      if (at.error) return;   // offline or a hiccup: keep what is shown
+      const keepA = A, keepAt = attempts;
+      A = r.data; attempts = at.data || [];
+      if (JSON.stringify([A, attempts]) === before && Date.now() - drawnAt < 3 * 3600e3) return;
+      if (RGNFresh.busy()) { A = keepA; attempts = keepAt; return; }
+      const y = window.scrollY; await renderList(); window.scrollTo(0, y); drawnAt = Date.now();
+    });
   })();
 })();

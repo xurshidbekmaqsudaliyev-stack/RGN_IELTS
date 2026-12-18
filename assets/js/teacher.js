@@ -285,6 +285,14 @@
       return;
     }
     try { await load(); render(); }
-    catch (err) { main.innerHTML = `<div class="gate"><p class="msg err">Could not load. ${esc(RGN.friendly(err))}</p></div>`; }
+    catch (err) { main.innerHTML = `<div class="gate"><p class="msg err">Could not load. ${esc(RGN.friendly(err))}</p></div>`; return; }
+    // coming back to the teacher area: new reports show on the Reports tab, and the dashboard reloads.
+    // Forms you are filling in (groups, homework, reports) are never redrawn.
+    if (window.RGNFresh) RGNFresh.onReturn(async () => {
+      await countReports();
+      const rb = document.querySelector('.tabs [data-tab="reports"]');
+      if (rb) { const old = rb.querySelector(".badge"); if (openReports) { if (old) old.textContent = openReports; else rb.insertAdjacentHTML("beforeend", ` <span class="badge">${openReports}</span>`); } else if (old) old.remove(); }
+      if (tab === "dash" && window.Dash && Dash.refresh) await Dash.refresh();
+    });
   })();
 })();

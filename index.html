@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=35"></script>
+<script src="assets/js/theme.js?v=36"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=35">
+<link rel="stylesheet" href="assets/css/app.css?v=36">
 <style>
   .ugrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:8px 0 30px}
   .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:var(--card);box-shadow:var(--shadow)}
@@ -39,11 +39,12 @@
 <body>
 <header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
 <main class="wrap" id="home"><div class="loading">Loading…</div></main>
-<script src="assets/js/config.js?v=35"></script>
+<script src="assets/js/config.js?v=36"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=35"></script>
-<script src="assets/js/hw.js?v=35"></script>
-<script src="assets/js/menu.js?v=35"></script>
+<script src="assets/js/auth.js?v=36"></script>
+<script src="assets/js/fresh.js?v=36"></script>
+<script src="assets/js/hw.js?v=36"></script>
+<script src="assets/js/menu.js?v=36"></script>
 <script>
 (async function () {
   const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -78,14 +79,18 @@
       <div class="fgrid">${live.map((u) => `<a class="ucard" href="flashcards.html?u=${u.no}"><span class="num" style="background:${RGNTheme.fill(u.acc)}">${String(u.no).padStart(2, "0")}</span><div><div class="t">${esc(u.topic)}</div><div class="s">Words &amp; chunks</div></div></a>`).join("")}</div></div>
     <p class="msg" style="text-align:center;margin-top:18px">All units are in the ☰ menu at the top left.</p>${foot}`;
 
-  // homework
+  // homework and class rank: drawn now, and again whenever the student comes back to the page
+  async function drawLists() {
   const since = new Date(Date.now() - 21 * 864e5).toISOString();
-  const { data: list } = await RGN.sb.from("assignments").select("*").gte("due_at", since).order("due_at");
+  const { data: list, error: le } = await RGN.sb.from("assignments").select("*").gte("due_at", since).order("due_at");
+  const drawn = !!document.getElementById("hw").dataset.h;
+  if (le && drawn) return;   // a refresh that fails keeps what is shown
   const ids = (list || []).map((a) => a.id);
   const [at, w] = ids.length ? await Promise.all([
     RGN.sb.from("attempts").select("assignment_id, ex, created_at").in("assignment_id", ids).eq("student_id", who.user.id),
     RGN.sb.from("writing").select("assignment_id, task, submitted_at").in("assignment_id", ids).eq("student_id", who.user.id),
   ]) : [{ data: [] }, { data: [] }];
+  if ((at.error || w.error) && drawn) return;
   const cards = await Promise.all((list || []).map(async (a) => {
     const reqs = await HW.reqsOf(a);
     const done = new Set(); let last = null;
@@ -105,16 +110,22 @@
   }));
   const open = cards.filter((c) => ["new", "progress", "overdue"].includes(c.st.code));
   const finished = cards.filter((c) => ["done", "late"].includes(c.st.code));
-  document.getElementById("hw").innerHTML = (open.length ? `<div class="hwlist">${open.map((c) => c.html).join("")}</div>` : `<p class="msg">No homework to do right now. Well done!</p>`) +
-    (finished.length ? `<div class="part" style="margin-top:18px">Finished</div><div class="hwlist">${finished.map((c) => c.html).join("")}</div>` : "");
+  setHtml("hw", (open.length ? `<div class="hwlist">${open.map((c) => c.html).join("")}</div>` : `<p class="msg">No homework to do right now. Well done!</p>`) +
+    (finished.length ? `<div class="part" style="margin-top:18px">Finished</div><div class="hwlist">${finished.map((c) => c.html).join("")}</div>` : ""));
 
   // class rank
   const { data: rk, error: re } = await RGN.sb.rpc("class_rank");
   const medal = (r) => (r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : r);
-  document.getElementById("rank").innerHTML = re ? `<p class="msg err">Could not load the class rank.</p>` :
+  if (re && document.querySelector("#rank table")) return;   // keep the last good rank if a refresh fails
+  setHtml("rank", re ? `<p class="msg err">Could not load the class rank.</p>` :
     !rk || !rk.length || !rk[0].total ? `<p class="msg">The rank starts when your teacher sets the first homework.</p>` :
     `<table class="rank">${rk.map((r) => `<tr class="${r.is_me ? "me" : ""}"><td class="r">${medal(r.rank)}</td><td class="nm"><div class="who" title="${esc(r.name)}">${esc(r.name)}${r.is_me ? " (you)" : ""}</div><div class="rb"><i style="width:${r.points}%"></i></div></td><td class="p">${r.points} <small>pts</small></td></tr>`).join("")}</table>
-    <p class="msg" style="margin:10px 0 0">Points = homework done × your average score. Finish your homework <b>and</b> do it carefully to climb.</p>`;
+    <p class="msg" style="margin:10px 0 0">Points = homework done × your average score. Finish your homework <b>and</b> do it carefully to climb.</p>`);
+  }
+  // only touch the page when something changed, so nothing flickers
+  function setHtml(id, html) { const el = document.getElementById(id); if (el && el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; } }
+  await drawLists();
+  if (window.RGNFresh) RGNFresh.onReturn(drawLists);
 })();
 </script>
 </body>

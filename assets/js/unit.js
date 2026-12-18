@@ -9,7 +9,9 @@
   const UNO = Math.max(1, Math.min(21, parseInt(params.get("u") || "1", 10) || 1));
   const PAD = String(UNO).padStart(2, "0");
   const HWID = /^[0-9a-f-]{36}$/.test(params.get("hw") || "") ? params.get("hw") : null;
-  const STORE_KEY = "rgn:unit" + PAD + (HWID ? ":hw:" + HWID : "");
+  // Saved work lives on this device under one key per student per unit (set once we know who is logged in),
+  // the same whether the unit was opened from the menu or from a homework card.
+  let STORE_KEY = null;
   let WHO = null, HWA = null, HWDONE = new Set(), HWLAST = null, WROWS = {}, SENT = new Set();
   const isStudent = () => !!(WHO && WHO.role === "student");
   // what the teacher has actually received (students); on the teacher's own account, what was checked here
@@ -25,9 +27,47 @@
   let U = null;
 
   /* ---------------- storage (kept on this device) ---------------- */
-  let S = { ans: {}, res: {}, first: {}, self: {}, w: {}, bank: {} };
-  try { S = Object.assign(S, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); } catch (e) {}
-  function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
+  const BLANK = () => ({ ans: {}, res: {}, first: {}, self: {}, w: {}, bank: {} });
+  let S = BLANK();
+  function save() { if (!STORE_KEY) return; try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
+  document.addEventListener("rgn-save-now", save);
+  window.addEventListener("pagehide", save);
+
+  // put one saved state on top of another: filled-in answers and text win, nothing typed is thrown away
+  const filled = (v) => (typeof v === "string" ? v.trim() !== "" : v != null && v !== false);
+  function mergeInto(dst, src) {
+    if (!src || typeof src !== "object") return dst;
+    Object.keys(src).forEach((k) => {
+      const v = src[k];
+      if (k === "ans") Object.keys(v || {}).forEach((ex) => { const A = (dst.ans[ex] = dst.ans[ex] || {}); Object.keys(v[ex] || {}).forEach((i) => { if (filled(v[ex][i]) || !(i in A)) A[i] = v[ex][i]; }); });
+      else if (k === "w" || k === "bank") Object.keys(v || {}).forEach((i) => { if (filled(v[i]) || !(i in dst[k])) dst[k][i] = v[i]; });
+      else if (k === "res" || k === "first" || k === "self") Object.assign(dst[k], v || {});
+      else if (k === "hl") { const have = new Set((dst.hl || []).map((h) => h.id)); dst.hl = (dst.hl || []).concat((v || []).filter((h) => h && !have.has(h.id))); }
+      else if (k === "unsent") dst.unsent = Object.assign(dst.unsent || {}, v || {});
+      else if (v != null) dst[k] = v;
+    });
+    return dst;
+  }
+  // Before v36 drafts had no student name: one for the menu link and one per homework link. The first
+  // student to open this unit on this device takes them over, merged into one, and the old copies go.
+  // (A teacher account never takes them, so a student's work is not lost on a shared computer.)
+  function openStore(uid, takeOld) {
+    STORE_KEY = `rgn:unit${PAD}:u:${uid}`;
+    const plain = "rgn:unit" + PAD, mineHw = HWID ? plain + ":hw:" + HWID : null, old = [];
+    let mine = null;
+    try {
+      mine = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (takeOld) for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k === plain || k.startsWith(plain + ":hw:")) old.push(k); }
+    } catch (e) {}
+    const rank = (k) => (k === plain ? 0 : k === mineHw ? 2 : 1);
+    old.sort((a, b) => rank(a) - rank(b));
+    const base = BLANK();
+    old.forEach((k) => { try { mergeInto(base, JSON.parse(localStorage.getItem(k) || "{}")); } catch (e) {} });
+    if (mine) mergeInto(base, mine);
+    S = base;
+    if (old.length || !mine) save();
+    old.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+  }
   const ans = (ex) => (S.ans[ex] = S.ans[ex] || {});
 
   /* ---------------- helpers ---------------- */
@@ -1091,6 +1131,7 @@
   async function init() {
     if (!window.RGN) { app.innerHTML = `<div class="wrap loading">Could not load the site. Check your internet connection and refresh.</div>`; return new Promise(() => {}); }
     WHO = await RGN.requireLogin();
+    openStore(WHO.user.id, WHO.role === "student");
     try {
       // Opened from the menu (no homework code)? Use this unit's newest homework for the student's group,
       // so answers and writing still reach the teacher.
@@ -1161,7 +1202,6 @@
   /* ---------- two tabs of the same unit stay in step ----------
      Every save writes the whole state. When another tab saves, this tab takes that state over,
      so its own next save cannot wipe what was typed there. The box being typed in keeps its text. */
-  const BLANK = () => ({ ans: {}, res: {}, first: {}, self: {}, w: {}, bank: {} });
   const shape = () => JSON.stringify([S.res, S.first, S.self, S.hl || [], S.rx || null, S.bank || {}]);
   function exOf(x) { const e = x.closest && x.closest("[data-ex]"); return e ? e.dataset.ex : null; }
   function syncFields() {
@@ -1204,6 +1244,39 @@
     paintUnsent(); updateProgress();
   });
 
+  /* ---------- coming back to the page: fetch what the teacher's side knows now ----------
+     Homework details (deadline, sections), what the teacher has received, and writing marks and feedback.
+     Typing is never touched: the open section is only redrawn when nothing is being typed and the
+     change shows on it (the overview, or a writing section whose submission or feedback changed). */
+  async function refreshFromServer() {
+    if (!window.RGN || !isStudent() || !U) return;
+    const snap = () => JSON.stringify([[...HWDONE].sort(), [...SENT].sort(), WROWS, HWA && [HWA.due_at, HWA.allow_late, HWA.sections]]);
+    const before = snap(), wBefore = JSON.stringify(WROWS);
+    if (HWA) {
+      const [a, at, w] = await Promise.all([
+        RGN.sb.from("assignments").select("*").eq("id", HWA.id).maybeSingle(),
+        RGN.sb.from("attempts").select("ex, created_at").eq("assignment_id", HWA.id).eq("student_id", WHO.user.id).order("created_at"),
+        RGN.sb.from("writing").select("*").eq("assignment_id", HWA.id).eq("student_id", WHO.user.id),
+      ]);
+      if (a.error || at.error || w.error) return;   // offline or a hiccup: keep what is shown
+      if (a.data) HWA = a.data;
+      const done = new Set(), rows = {}; let lastAt = null;
+      (at.data || []).forEach((x) => { done.add(x.ex); lastAt = x.created_at; });
+      (w.data || []).forEach((x) => { rows[x.task] = x; if (x.submitted_at) { done.add("w:" + x.task); if (!lastAt || x.submitted_at > lastAt) lastAt = x.submitted_at; } });
+      HWDONE = done; WROWS = rows; HWLAST = lastAt;
+    } else {
+      const { data, error } = await RGN.sb.from("attempts").select("ex").eq("unit", UNO).eq("student_id", WHO.user.id);
+      if (error) return;
+      (data || []).forEach((x) => SENT.add(x.ex));
+    }
+    if (snap() === before) return;
+    const m = location.hash.match(/s=([\w-]+)/), sec = m ? m[1] : null;
+    const writingSec = sec && W_TASKS.some(([x]) => x === sec);
+    const typing = window.RGNFresh ? RGNFresh.busy() : false;
+    if (!typing && (!sec || (writingSec && JSON.stringify(WROWS) !== wBefore))) { const y = window.scrollY; route(); window.scrollTo(0, y); }
+    else { updateProgress(); paintUnsent(); }
+  }
+
   function route() {
     const m = location.hash.match(/s=([\w-]+)/);
     if (m) section(m[1]); else overview();
@@ -1214,7 +1287,7 @@
     const c = U.colors || {};
     if (window.RGNTheme) window.RGNTheme.unitColors(c, "18");
     window.addEventListener("hashchange", route);
-    init().then(route);
+    init().then(() => { route(); if (window.RGNFresh) RGNFresh.onReturn(refreshFromServer); });
   }).catch(() => {
     app.innerHTML = `<div class="wrap loading">Unit ${UNO} is not available yet. <a href="./">Back to all units</a></div>`;
   });
