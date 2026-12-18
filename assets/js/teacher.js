@@ -22,6 +22,10 @@
     setTimeout(() => window.print(), 50);
   }
 
+  let openReports = 0;
+  async function countReports() {
+    try { const r = await sb.from("reports").select("id", { count: "exact", head: true }).eq("status", "open"); openReports = r.count || 0; } catch (e) {}
+  }
   async function load() {
     const [g, s, a, idx] = await Promise.all([
       sb.from("groups").select("id, name, created_at").order("created_at"),
@@ -31,6 +35,7 @@
     ]);
     if (g.error || s.error || a.error) throw new Error((g.error || s.error || a.error).message);
     groups = g.data; students = s.data; assignments = a.data;
+    await countReports();
     for (const x of assignments.filter((x) => x.kind !== "extra" && (!x.reqs || !x.reqs.length))) {
       const reqs = HW.req(await HW.unitData(x.unit), x.sections).map((r) => r.key);
       await sb.from("assignments").update({ reqs }).eq("id", x.id); x.reqs = reqs;
@@ -40,7 +45,7 @@
   const unitName = (n) => { const u = liveUnits.find((x) => x.no === n); return u ? `Unit ${n} · ${u.topic}` : `Unit ${n}`; };
 
   function tabsHtml() {
-    return `<div class="tabs"><button data-tab="groups" class="${tab === "groups" ? "on" : ""}">Groups &amp; students</button><button data-tab="hw" class="${tab === "hw" ? "on" : ""}">Homework</button><button data-tab="dash" class="${tab === "dash" ? "on" : ""}">Dashboard</button></div>`;
+    return `<div class="tabs"><button data-tab="groups" class="${tab === "groups" ? "on" : ""}">Groups &amp; students</button><button data-tab="hw" class="${tab === "hw" ? "on" : ""}">Homework</button><button data-tab="dash" class="${tab === "dash" ? "on" : ""}">Dashboard</button><button data-tab="reports" class="${tab === "reports" ? "on" : ""}">Reports${openReports ? ` <span class="badge">${openReports}</span>` : ""}</button></div>`;
   }
 
   function renderHw() {
@@ -138,6 +143,7 @@
   function render() {
     if (tab === "hw") return renderHw();
     if (tab === "dash") return Dash.render(main, () => ({ groups, students, assignments, liveUnits, unitName, tabsHtml, esc }), load);
+    if (tab === "reports") return ReportsAdmin.render(main, () => ({ groups, students, tabsHtml, esc }), async () => { await countReports(); });
     main.innerHTML = `
       <section class="shead"><div class="kick">Teacher area</div><h2>Groups and students</h2>
         <p>Create a group, add your students, then print their login slips. Passwords are shown only once, when you create or reset them.</p></section>

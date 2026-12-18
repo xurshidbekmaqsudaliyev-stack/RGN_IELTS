@@ -136,7 +136,7 @@
     return `<div class="ex" id="ex-${ex.id}" data-ex="${ex.id}">
       <div class="exh"><span class="code">${ex.id}</span><h3>${ex.title}</h3></div>
       ${ex.instr ? `<p class="instr">${ex.instr}</p>` : ""}${body}
-      <div class="actions"><button class="btn" data-act="check">${btn}</button><span class="score" hidden></span><span class="msg"></span><span class="unsent-note" hidden>⚠ Not sent to your teacher yet. Press <b>Check answers</b>.</span></div></div>`;
+      <div class="actions"><button class="btn" data-act="check">${btn}</button><span class="score" hidden></span><span class="msg"></span>${isStudent() ? `<button type="button" class="flagbtn" data-flag="${ex.id}" title="Something wrong with this exercise? Tell your teacher.">⚑ Report a problem</button>` : ""}<span class="unsent-note" hidden>⚠ Not sent to your teacher yet. Press <b>Check answers</b>.</span></div></div>`;
   }
 
   function collect(el) {
@@ -459,7 +459,7 @@
     return `<div class="rx" id="rx">
       <div class="rx-head"><div class="rx-t"><b>Reading Passage ${R.no}</b><span>Questions ${nums[0]}–${nums[nums.length - 1]} · about 20 minutes · <i>select text to highlight it or add a note · click a highlight to change or remove it</i></span></div>
         <div class="rx-tools"><div class="rx-size" role="group" aria-label="Text size"><button type="button" data-fs="-1" aria-label="Smaller text">A−</button><span id="rxFs">100%</span><button type="button" data-fs="1" aria-label="Larger text">A+</button></div>
-          <button type="button" class="rx-nbtn" id="rxNotesBtn">📝 Notes <b id="rxNoteN">0</b></button></div>
+          <button type="button" class="rx-nbtn" id="rxNotesBtn">📝 Notes <b id="rxNoteN">0</b></button>${isStudent() ? `<button type="button" class="rx-nbtn" data-flag="5" title="Report a problem with this reading">⚑</button>` : ""}</div>
         <button class="rx-timer" id="rxTimer" title="Pause or resume the timer">20:00</button></div>
       <div class="rx-main" id="rxMain">
         <div class="rx-pane rx-left" id="rxLeft"><div class="passage"><h3>${R.title}</h3>${R.subtitle ? `<div class="psub">${R.subtitle}</div>` : ""}${paras}</div></div>
@@ -809,7 +809,9 @@
       <div class="prog"><span id="ptxt"></span><div class="bar"><i id="pbar"></i></div></div></div></header>`;
   }
 
+  let CURSEC = null;
   function overview() {
+    CURSEC = null; window.RGN_PAGECTX = { unit: UNO, title: `Unit ${U.no} · ${U.topic}` };
     document.body.classList.remove("rx-on"); clearInterval(rxTimer);
     document.title = `Unit ${U.no} · ${U.topic} · RGN_IELTS`;
     const nw = U.sections[0].vocab.reduce((a, g) => a + g.items.length, 0);
@@ -854,6 +856,7 @@
     const list = shown(), i = list.findIndex((s) => s.id === id);
     if (i < 0) return overview();
     const s = list[i], prev = list[i - 1], next = list[i + 1];
+    CURSEC = s; window.RGN_PAGECTX = { unit: UNO, section: s.id, title: `Unit ${U.no} · ${String(s.num).padStart(2, "0")} ${s.title}` };
     document.title = `${s.title} · Unit ${U.no} · RGN_IELTS`;
     let body = "";
     if (s.vocab) body += vocabHtml(s.vocab);
@@ -973,6 +976,12 @@
   });
   window.addEventListener("scroll", () => { if (lxEl && !lxEl.hidden) lxHide(); }, true);
   window.addEventListener("hashchange", lxHide);
+
+  document.addEventListener("click", (e) => {
+    const f = e.target.closest && e.target.closest("[data-flag]"); if (!f || !window.RGNOpenReport) return;
+    const id = f.dataset.flag, exd = CURSEC && (CURSEC.exercises || []).find((x) => x.id === id);
+    window.RGNOpenReport({ ex: id, exTitle: id === "5" ? "Reading" : exd ? exd.title : "", answers: S.ans[id] || {}, result: S.res[id] ? { score: S.res[id].score, total: S.res[id].total } : null });
+  });
 
   /* ---------- answers typed but not sent to the teacher ---------- */
   const hasAns = (id) => Object.values(S.ans[id] || {}).some((v) => String(v || "").trim());

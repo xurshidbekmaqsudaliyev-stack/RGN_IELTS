@@ -104,7 +104,8 @@
       <div class="seg" style="margin:18px 0 4px">
         <button data-view="grid" class="${view === "grid" ? "on" : ""}">Homework grid</button>
         <button data-view="writing" class="${view === "writing" ? "on" : ""}">Writing${toMark.length ? ` <span class="badge">${toMark.length}</span>` : ""}</button>
-        <button data-view="missed" class="${view === "missed" ? "on" : ""}">Most-missed</button></div>
+        <button data-view="missed" class="${view === "missed" ? "on" : ""}">Most-missed</button>
+        <button data-view="rank" class="${view === "rank" ? "on" : ""}">Class rank</button></div>
       <div id="dview"></div>`;
     drawView();
   }
@@ -133,7 +134,22 @@
     if (!D.A.length) { box.innerHTML = `<p class="msg">No homework set for this group yet. Set some in the Homework tab.</p>`; return; }
     if (view === "writing") return drawWriting(box);
     if (view === "missed") return drawMissed(box);
+    if (view === "rank") return drawRank(box);
     drawGrid(box);
+  }
+
+  /* ---------- class rank: the same table students see, for the chosen group ---------- */
+  async function drawRank(box) {
+    box.innerHTML = `<div class="loading">Loading…</div>`;
+    const { data, error } = await RGN.sb.rpc("class_rank", { p_group: gid });
+    if (!$("#dview") || view !== "rank") return;
+    if (error) { box.innerHTML = `<p class="msg err">Could not load the rank: ${esc(error.message)}</p>`; return; }
+    const medal = (r) => (r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : r);
+    box.innerHTML = !data || !data.length || !data[0].total ? `<p class="msg">The rank starts when you set the first homework.</p>` :
+      `<div class="gcard"><table class="rank"><tr><th></th><th>Student</th><th>Homework done</th><th></th><th>Average score</th></tr>
+        ${data.map((r) => `<tr><td class="r">${medal(r.rank)}</td><td><b>${esc(r.name)}</b></td><td class="barw"><div class="rb"><i style="width:${r.pct}%"></i></div></td>
+          <td class="p">${r.pct}% <span class="msg">(${r.done}/${r.total})</span></td><td>${r.avg_score}%</td></tr>`).join("")}</table>
+        <p class="msg" style="margin:10px 0 0">Ranked by the share of homework completed, then by the average first-attempt score. Students see the same order (without the numbers in brackets).</p></div>`;
   }
 
   /* ---------- homework grid ---------- */

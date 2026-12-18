@@ -421,3 +421,6 @@ main b.v:not(.legend b,.key b):hover,main u.c:not(.legend u,.key u):hover{backgr
 .lx-d{font-weight:600}
 .lx-e{margin-top:6px;color:var(--muted);font-style:italic}
 .lx-c{margin-top:6px;font-size:13.5px}.lx-c span{font-weight:700;color:var(--muted);margin-right:4px}
+
+.flagbtn{margin-left:auto;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:6px 4px}
+.flagbtn:hover{color:var(--bad)}

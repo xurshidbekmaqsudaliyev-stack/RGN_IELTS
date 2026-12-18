@@ -1,5 +1,12 @@
 /* RGN_IELTS · slide-out unit menu (top-left ☰ button) */
 (function () {
+  // report a problem: the form is loaded only when a student opens it
+  const VER = ((document.currentScript && document.currentScript.src.match(/[?&]v=(\d+)/)) || [])[1] || "1";
+  window.RGNOpenReport = (ctx) => {
+    const go = () => window.RGNReport.open(ctx);
+    if (window.RGNReport) return go();
+    const sc = document.createElement("script"); sc.src = "assets/js/report.js?v=" + VER; sc.onload = go; document.head.appendChild(sc);
+  };
   "use strict";
   const LET = (n) => String(n).padStart(2, "0");
   let data = null, open = false;
@@ -52,6 +59,7 @@
 
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-menu]")) { e.preventDefault(); setOpen(!open); return; }
+    if (e.target.closest("[data-report]")) { e.preventDefault(); setOpen(false); window.RGNOpenReport(); return; }
     const th = e.target.closest("[data-theme-set]"); if (th && window.RGNTheme) { window.RGNTheme.set(th.dataset.themeSet); return; }
     if (e.target === shade || e.target.closest(".mclose")) setOpen(false);
     const a = e.target.closest(".mitem");
@@ -68,7 +76,7 @@
       const who = await window.RGN.me();
       if (!who.user || !who.role) { box.innerHTML = `<a class="mhome" href="login.html">→ Log in</a>`; return; }
       loggedIn = true; render();
-      box.innerHTML = `<div class="mwho">Signed in as <b></b></div>${who.role === "teacher" ? `<a class="mhome" href="teacher.html">✎ Teacher area</a>` : ""}<a class="mhome" href="#" data-logout>⎋ Log out</a>`;
+      box.innerHTML = `<div class="mwho">Signed in as <b></b></div>${who.role === "teacher" ? `<a class="mhome" href="teacher.html">✎ Teacher area</a>` : `<a class="mhome" href="#" data-report>⚑ Report a problem</a>`}<a class="mhome" href="#" data-logout>⎋ Log out</a>`;
       box.querySelector(".mwho b").textContent = who.name + (who.student ? " (" + who.student.username + ")" : "");
       box.querySelector("[data-logout]").onclick = async (e) => { e.preventDefault(); await window.RGN.signOut(); location.href = "./"; };
     } catch (e) { box.innerHTML = ""; }
