@@ -88,7 +88,8 @@
   const REPORTER = `<script>(function(){var R1=/Score[:\\s]+(\\d{1,3})\\s*(?:\\/|out of)\\s*(\\d{1,3})/i,R2=/scored\\s+(\\d{1,3})\\s+out of\\s+(\\d{1,3})/i,base=null,sent=null,tm;
 function find(){var t=(document.body&&document.body.innerText)||"";var m=t.match(R1)||t.match(R2);return m?[+m[1],+m[2]]:null}
 function scan(){var m=find();if(!m)return;var k=m.join("/");if(k===base||k===sent)return;if(m[1]>0&&m[0]<=m[1]){sent=k;base=null;parent.postMessage({rgn:"score",score:m[0],total:m[1]},"*")}}
-window.addEventListener("load",function(){var m=find();base=m?m.join("/"):null;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(scan,500)}).observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["style","class","disabled"]})});})();<\/script>`;
+function size(){var d=document.documentElement,b=document.body;var w=Math.max(d.scrollWidth,b?b.scrollWidth:0);if(window.__rgnW!==w){window.__rgnW=w;parent.postMessage({rgn:"size",w:w},"*")}}
+window.addEventListener("load",function(){size();setTimeout(size,600);var m=find();base=m?m.join("/"):null;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(scan,500)}).observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["style","class","disabled"]})});})();<\/script>`;
 
   function inject(html) {
     let h = html;
@@ -96,6 +97,29 @@ window.addEventListener("load",function(){var m=find();base=m?m.join("/"):null;n
     h = head ? h.replace(head[0], head[0] + SHIM) : SHIM + h;
     const i = h.toLowerCase().lastIndexOf("</body>");
     return i >= 0 ? h.slice(0, i) + REPORTER + h.slice(i) : h + REPORTER;
+  }
+
+  /* The homework's audio belongs to its listening test. A test counts as listening if its file name,
+     page title or main heading says so; a test that says Reading or Writing gets no audio. A test that
+     says neither gets the audio only when no other test in the homework is clearly the listening one. */
+  const LISTEN = /listen/i, NOT_LISTEN = /reading|writing|vocabulary|grammar/i;
+  function audioFor(f, html) {
+    const pick = (re) => ((html.match(re) || [])[1] || "").replace(/<[^>]+>/g, " ");
+    const label = `${f.name} ${pick(/<title[^>]*>([\s\S]*?)<\/title>/i)} ${pick(/<h1[^>]*>([\s\S]*?)<\/h1>/i)}`;
+    if (LISTEN.test(label)) return true;
+    if (NOT_LISTEN.test(label)) return false;
+    return !(A.files || []).some((x) => x.type === "html" && x !== f && LISTEN.test(x.name));
+  }
+
+  /* A test built for a laptop is wider than a phone. The test reports its width; if it is wider than
+     the screen, the frame is drawn at that width and scaled down so the whole test, including its own
+     Check Answers button, fits. Pinch-zoom still works for small print. */
+  function fitFrame(frame, w) {
+    const box = frame.parentElement, avail = box.clientWidth;
+    if (!(w > avail + 4)) { frame.style.cssText = ""; box.classList.remove("fitted"); return; }
+    const k = avail / w;
+    frame.style.cssText = `width:${w}px;height:${Math.round(box.clientHeight / k)}px;transform:scale(${k});transform-origin:0 0;flex:none`;
+    box.classList.add("fitted");
   }
 
   async function renderViewer(i) {
@@ -106,11 +130,12 @@ window.addEventListener("load",function(){var m=find();base=m?m.join("/"):null;n
     const urls = await signed(audios.map((x) => x.path));
     app.outerHTML = `<div class="vbar"><a class="back" href="extra.html?hw=${A.id}" title="Back to the homework">←</a>
         <div class="vt">${esc(HW.pretty(f))}<small>${esc(A.title || "Extra homework")}</small></div>
-        ${audios.map((x) => `<audio controls preload="auto" src="${urls[x.path] || ""}" title="${esc(x.name)}"></audio>`).join("")}
+        ${audios.length ? `<span class="vaud" id="vaud" hidden>${audios.map((x) => `<audio controls preload="auto" src="${urls[x.path] || ""}" title="${esc(x.name)}"></audio>`).join("")}</span>` : ""}
         <span class="vst" id="vst"></span>
         ${isStudent() ? `<button class="vbtn pri" id="vdone">I've finished</button>` : `<span class="chip">Teacher preview</span>`}
         <button class="vbtn" id="vfull" title="Full screen">⛶</button></div>
-      <iframe id="frame" title="${esc(f.name)}" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="autoplay; fullscreen"></iframe>`;
+      <div class="vnote" id="vnote" hidden>This test is made for a laptop, so it is shown smaller here. Pinch to zoom, or turn your phone sideways. Your score is still saved. <button class="vx" id="vnx" aria-label="Close">✕</button></div>
+      <div class="fbox" id="fbox"><iframe id="frame" title="${esc(f.name)}" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="autoplay; fullscreen"></iframe></div>`;
     const vst = $("#vst"), frame = $("#frame");
     const show = () => {
       const s = scored(f.key);
@@ -125,6 +150,15 @@ window.addEventListener("load",function(){var m=find();base=m?m.join("/"):null;n
       if (!confirm("Mark this test as finished? If you click the test's own Check Answers button, your score is saved automatically.")) return;
       if (await record(f.key, 0, 0)) { toast("Marked as finished ✓"); show(); }
     };
+    let testW = 0;
+    const refit = () => { fitFrame(frame, testW); const n = $("#vnote"); if (n && !n.dataset.closed) n.hidden = !$("#fbox").classList.contains("fitted"); };
+    $("#vnx").onclick = () => { const n = $("#vnote"); n.hidden = true; n.dataset.closed = "1"; };
+    window.addEventListener("resize", () => { clearTimeout(refit.t); refit.t = setTimeout(refit, 150); });
+    window.addEventListener("message", (e) => {
+      if (e.source !== frame.contentWindow || !e.data || e.data.rgn !== "size") return;
+      const w = Math.round(+e.data.w);
+      if (w > 0 && w < 4000 && w !== testW) { testW = w; refit(); }
+    });
     window.addEventListener("message", async (e) => {
       if (e.source !== frame.contentWindow || !e.data || e.data.rgn !== "score") return;
       const sc = Math.round(+e.data.score), tot = Math.round(+e.data.total);
@@ -139,7 +173,9 @@ window.addEventListener("load",function(){var m=find();base=m?m.join("/"):null;n
     try {
       const { data, error } = await RGN.sb.storage.from(BUCKET).download(f.path);
       if (error) throw error;
-      frame.srcdoc = inject(await data.text());
+      const html = await data.text();
+      const au = $("#vaud"); if (au && audioFor(f, html)) au.hidden = false;
+      frame.srcdoc = inject(html);
     } catch (err) {
       frame.srcdoc = `<p style="font:16px sans-serif;padding:30px">Could not open this test. ${esc(RGN.friendly(err))}</p>`;
     }

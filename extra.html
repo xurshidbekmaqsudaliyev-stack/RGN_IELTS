@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=32"></script>
+<script src="assets/js/theme.js?v=33"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Homework · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=32">
+<link rel="stylesheet" href="assets/css/app.css?v=33">
 <style>
   body.viewer{height:100vh;display:flex;flex-direction:column;overflow:hidden}
   .vbar{display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--card);flex:none;flex-wrap:wrap;min-height:52px}
@@ -21,7 +21,21 @@
   .vbar .vst.ok{color:var(--ok)}
   .vbar .vbtn{border:1px solid var(--line2);background:var(--card);border-radius:9px;padding:7px 12px;font-weight:700;font-size:13px;white-space:nowrap}
   .vbar .vbtn.pri{background:var(--ok-fill);border-color:var(--ok-fill);color:#fff}
+  .fbox{flex:1;min-height:0;position:relative;overflow:hidden;display:flex}
+  .fbox.fitted{display:block;overflow-y:hidden}
   #frame{flex:1;width:100%;border:0;background:#FFFFFF}
+  .vaud{display:contents}
+  .vaud[hidden]{display:none}
+  .vnote{flex:none;display:flex;align-items:center;gap:10px;padding:7px 12px;font-size:13px;line-height:1.4;background:var(--warn-soft);border-bottom:1px solid var(--line)}
+  .vnote .vx{margin-left:auto;flex:none;border:1px solid var(--line2);background:var(--card);border-radius:8px;width:30px;height:30px}
+  @media (max-width:640px){
+    .vbar{gap:8px;padding:6px 8px;min-height:0}
+    .vbar .vt{flex:1;min-width:0;max-width:none;font-size:14px}
+    .vbar .vt small{display:none}
+    .vbar .vst{margin-left:0;font-size:12px}
+    .vbar #vfull{display:none}
+    .vbar audio{order:10;flex:1 1 100%;min-width:0;max-width:none;height:34px}
+  }
   .tedit{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px 14px;margin:14px 0 4px;box-shadow:var(--shadow)}
   .tedit .tbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tedit .tbar .sp{flex:1}
   .tedit label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:12px 0 5px}
@@ -40,11 +54,11 @@
 </head>
 <body>
 <div id="app"><div class="loading">Loading…</div></div>
-<script src="assets/js/config.js?v=32"></script>
+<script src="assets/js/config.js?v=33"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=32"></script>
-<script src="assets/js/hw.js?v=32"></script>
-<script src="assets/js/extra.js?v=32"></script>
-<script src="assets/js/menu.js?v=32"></script>
+<script src="assets/js/auth.js?v=33"></script>
+<script src="assets/js/hw.js?v=33"></script>
+<script src="assets/js/extra.js?v=33"></script>
+<script src="assets/js/menu.js?v=33"></script>
 </body>
 </html>

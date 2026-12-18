@@ -787,7 +787,8 @@
   }
 
   function task1Html(T) {
-    const vis = T.visual.img ? `<div class="svgwrap"><img src="data/units/${T.visual.img}" alt="${esc(T.label)} for Writing Task 1"></div>` : `<div class="svgwrap">${T.visual.html}</div>`;
+    const inner = T.visual.img ? `<img src="data/units/${T.visual.img}" alt="${esc(T.label)} for Writing Task 1">` : T.visual.html;
+    const vis = `<div class="svgwrap zoomable" data-zoom tabindex="0" role="button" aria-label="Open the ${esc(T.label)} full screen">${inner}<span class="zhint">⤢ Tap to enlarge</span></div>`;
     return `<div class="task"><div class="lab">WRITING TASK 1</div><p class="small">You should spend about 20 minutes on this task.</p>
       <p class="q" style="font-size:16.5px">${T.prompt}<br>Summarise the information by selecting and reporting the main features, and make comparisons where relevant.</p>
       <p class="small">Write at least 150 words.</p>${vis}</div>
@@ -1123,6 +1124,84 @@
       if (HWA) HWA.sections.forEach((id) => ALLOWED.add(id));
     }
   }
+
+  /* ---------- Task 1 chart: tap to open it full screen, with zoom ---------- */
+  function openZoom(src) {
+    const ZS = [1, 1.5, 2, 3];
+    let zi = window.innerWidth < 700 ? 2 : 0;
+    const ov = document.createElement("div");
+    ov.className = "zoomov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Chart full screen");
+    ov.innerHTML = `<div class="zbar"><b>Writing Task 1</b><span class="zsp"></span>
+        <button data-zs="-1" aria-label="Smaller">−</button><span class="zpc"></span><button data-zs="1" aria-label="Bigger">+</button>
+        <button data-zx aria-label="Close">✕ Close</button></div>
+      <div class="zscroll"><div class="zcanvas svgwrap"></div></div>`;
+    const canvas = $(".zcanvas", ov);
+    canvas.innerHTML = src.innerHTML; const h = $(".zhint", canvas); if (h) h.remove();
+    const paint = () => {
+      const base = Math.min(window.innerWidth - 24, 1000);
+      canvas.style.width = Math.round(base * ZS[zi]) + "px";
+      $(".zpc", ov).textContent = Math.round(ZS[zi] * 100) + "%";
+      $('[data-zs="-1"]', ov).disabled = zi === 0; $('[data-zs="1"]', ov).disabled = zi === ZS.length - 1;
+    };
+    const close = () => { ov.remove(); document.body.classList.remove("zoom-on"); document.removeEventListener("keydown", key); src.focus(); };
+    const key = (e) => { if (e.key === "Escape") close(); };
+    ov.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-zs]");
+      if (b) { zi = Math.max(0, Math.min(ZS.length - 1, zi + +b.dataset.zs)); paint(); return; }
+      if (e.target.closest("[data-zx]") || e.target === $(".zscroll", ov)) close();
+    });
+    document.addEventListener("keydown", key);
+    document.body.appendChild(ov); document.body.classList.add("zoom-on"); paint();
+    $("[data-zx]", ov).focus();
+  }
+  document.addEventListener("click", (e) => { const z = e.target.closest && e.target.closest("[data-zoom]"); if (z && !e.target.closest(".zoomov")) openZoom(z); });
+  document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("[data-zoom]")) { e.preventDefault(); openZoom(e.target); } });
+
+  /* ---------- two tabs of the same unit stay in step ----------
+     Every save writes the whole state. When another tab saves, this tab takes that state over,
+     so its own next save cannot wipe what was typed there. The box being typed in keeps its text. */
+  const BLANK = () => ({ ans: {}, res: {}, first: {}, self: {}, w: {}, bank: {} });
+  const shape = () => JSON.stringify([S.res, S.first, S.self, S.hl || [], S.rx || null, S.bank || {}]);
+  function exOf(x) { const e = x.closest && x.closest("[data-ex]"); return e ? e.dataset.ex : null; }
+  function syncFields() {
+    const f = document.activeElement;
+    $$("[data-ex]").forEach((el) => {
+      const A = S.ans[el.dataset.ex] || {};
+      $$("input[data-i], select[data-i], textarea[data-i]", el).forEach((x) => {
+        if (x === f) return;
+        const v = A[x.dataset.i] == null ? "" : String(A[x.dataset.i]);
+        if (x.value !== v) { x.value = v; if (x.classList.contains("gap")) fit(x); }
+      });
+      $$("button.opt[data-i]", el).forEach((b) => b.classList.toggle("sel", A[b.dataset.i] === b.dataset.v));
+      markUsed(el);
+    });
+    $$("textarea[data-w]").forEach((x) => {
+      if (x === f) return;
+      const v = S.w[x.dataset.w] || "";
+      if (x.value !== v) { x.value = v; const c = $(`[data-wc="${x.dataset.w}"]`); if (c) c.textContent = words(v); }
+    });
+    $$("input[data-c]").forEach((x) => { x.checked = !!S.w[x.dataset.c]; });
+  }
+  window.addEventListener("storage", (e) => {
+    if (e.key !== STORE_KEY || !e.newValue || !U) return;
+    let I; try { I = JSON.parse(e.newValue); } catch (err) { return; }
+    const f = document.activeElement, before = shape(), oldRes = Object.assign({}, S.res);
+    // what this tab is typing right now wins for that one box
+    let mine = null;
+    if (f && f.dataset && f.dataset.i && exOf(f)) mine = ["i", exOf(f), f.dataset.i, f.value];
+    else if (f && f.dataset && f.dataset.w) mine = ["w", f.dataset.w, f.value];
+    S = Object.assign(BLANK(), I);
+    if (mine) {
+      const same = mine[0] === "i" ? (S.ans[mine[1]] || {})[mine[2]] === mine[3] : S.w[mine[1]] === mine[2];
+      if (!same) { if (mine[0] === "i") ans(mine[1])[mine[2]] = mine[3]; else S.w[mine[1]] = mine[2]; save(); }
+    }
+    // exercises checked in the other tab were received by the server there
+    if (isStudent()) Object.keys(S.res).forEach((ex) => { if (!oldRes[ex]) { SENT.add(ex); if (HWA) HWDONE.add(ex); } });
+    if (shape() !== before && !(f && f.matches && f.matches("input, textarea, select"))) {
+      const y = window.scrollY; RX = null; route(); window.scrollTo(0, y);
+    } else syncFields();
+    paintUnsent(); updateProgress();
+  });
 
   function route() {
     const m = location.hash.match(/s=([\w-]+)/);

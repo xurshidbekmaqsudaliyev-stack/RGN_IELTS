@@ -216,6 +216,17 @@ u.c{text-decoration:none;background:linear-gradient(transparent 62%,var(--chunk)
 .loading{padding:80px 0;text-align:center;color:var(--muted)}
 .svgwrap{--ink:#1B2333;--muted:#5E6573;--line:#E6E8EC;--panel:#F7F8FA;color:var(--ink);margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:8px;background:#FFFFFF;overflow-x:auto}
 .svgwrap img,.svgwrap svg{display:block;width:100%;height:auto}
+.svgwrap.zoomable{position:relative;cursor:zoom-in}
+.svgwrap .zhint{position:absolute;right:8px;bottom:8px;font:700 12px var(--sans);color:#3C4352;background:rgba(255,255,255,.92);border:1px solid #C9CED6;border-radius:999px;padding:4px 10px;pointer-events:none}
+body.zoom-on{overflow:hidden}
+.zoomov{position:fixed;inset:0;z-index:300;background:rgba(10,14,20,.88);display:flex;flex-direction:column}
+.zoomov .zbar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--card);color:var(--ink);border-bottom:1px solid var(--line)}
+.zoomov .zsp{flex:1}
+.zoomov .zbar button{min-width:44px;height:40px;border:1px solid var(--line2);background:var(--card);color:var(--ink);border-radius:10px;font-weight:700;font-size:16px;padding:0 10px}
+.zoomov .zbar button:disabled{opacity:.4}
+.zoomov .zpc{min-width:46px;text-align:center;font-weight:700;font-size:13px}
+.zoomov .zscroll{flex:1;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch}
+.zoomov .zcanvas{margin:0 auto;cursor:default}
 .t1{border-collapse:collapse;width:100%;font-size:14px;margin-top:6px}
 .t1 th,.t1 td{border:1px solid var(--line);padding:6px 8px;text-align:center}
 .bank .t{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}

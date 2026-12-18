@@ -101,7 +101,7 @@
         <button class="small-btn" id="drefresh">↻ Refresh</button>
         <button class="small-btn" id="dexport" style="margin-left:auto">⬇ Export to Excel</button></div>
       ${overview(toMark)}
-      <div class="seg" style="margin:18px 0 4px">
+      <div class="seg dviews" style="margin:18px 0 4px">
         <button data-view="grid" class="${view === "grid" ? "on" : ""}">Homework grid</button>
         <button data-view="writing" class="${view === "writing" ? "on" : ""}">Writing${toMark.length ? ` <span class="badge">${toMark.length}</span>` : ""}</button>
         <button data-view="missed" class="${view === "missed" ? "on" : ""}">Most-missed</button>
@@ -136,6 +136,12 @@
     if (view === "missed") return drawMissed(box);
     if (view === "rank") return drawRank(box);
     drawGrid(box);
+    // a hint and a soft edge when there is more homework to the right
+    const w = $(".gridwrap", box), outer = $(".gridouter", box), hint = $(".gridhint", box);
+    const edge = () => { const more = w.scrollWidth - w.clientWidth - w.scrollLeft > 4; outer.classList.toggle("more", more); };
+    hint.hidden = !(w.scrollWidth > w.clientWidth + 4);
+    w.addEventListener("scroll", () => { edge(); if (w.scrollLeft > 20) hint.hidden = true; }, { passive: true });
+    edge();
   }
 
   /* ---------- class rank: the same table students see, for the chosen group ---------- */
@@ -162,12 +168,13 @@
       return { s, cs, comp: tot ? Math.round((100 * dn) / tot) : 0, avg: sc.length ? Math.round(sc.reduce((n, c) => n + c.avg, 0) / sc.length) : null };
     }).sort((x, y) => y.comp - x.comp || (y.avg || 0) - (x.avg || 0));
     box.innerHTML = `<p class="msg" style="margin:10px 0">Each square shows how much is done and the first-attempt score. Tap a square for details, a name for the student's profile, or 📋 to copy a Telegram reminder.</p>
-      <div class="gridwrap"><table class="hgrid"><thead><tr><th class="nm">Student</th><th class="tot">Overall</th>
+      <p class="msg gridhint" hidden>Swipe the grid sideways to see all the homework →</p>
+      <div class="gridouter"><div class="gridwrap"><table class="hgrid"><thead><tr><th class="nm">Student</th><th class="tot">Overall</th>
         ${A.map((a) => `<th><div class="ht" title="${esc(title(a))}">${a.kind === "extra" ? "📎 " : ""}${esc(shortTitle(a))}</div><div class="hd">${HW.fmtDue(a.due_at).replace(/, (\d\d:\d\d)$/, "")}</div><button class="remind" data-remind="${a.id}" title="Copy a Telegram reminder">📋</button></th>`).join("")}</tr></thead>
         <tbody>${rows.map((r) => `<tr><td class="nm"><button class="lnk" data-profile="${r.s.user_id}">${esc(r.s.display_name)}</button></td>
           <td class="tot"><b>${r.comp}%</b><small>${pct(r.avg)}</small></td>
           ${r.cs.map((c, i) => `<td><button class="hc ${c.st.code}" data-cell="${r.s.user_id}|${A[i].id}" title="${esc(c.st.label)}">
-            <b>${c.st.done}/${c.st.total}</b><small>${c.avg == null ? (c.st.code === "overdue" ? "overdue" : "") : c.avg + "%"}</small>${c.st.code === "late" ? `<i>L</i>` : ""}</button></td>`).join("")}</tr>`).join("")}</tbody></table></div>
+            <b>${c.st.done}/${c.st.total}</b><small>${c.avg == null ? (c.st.code === "overdue" ? "overdue" : "") : c.avg + "%"}</small>${c.st.code === "late" ? `<i>L</i>` : ""}</button></td>`).join("")}</tr>`).join("")}</tbody></table></div></div>
       <div class="legend"><span class="hc done">Done</span><span class="hc late">Done late <i>L</i></span><span class="hc progress">In progress</span><span class="hc overdue">Overdue</span><span class="hc new">Not started</span></div>`;
   }
 
