@@ -783,6 +783,7 @@
     return `<div class="tip"><b>Plan:</b> write one essay per week. Before you start, choose five words and three chunks from this unit and tick them off as you use them.</div>
       ${B.map((b, i) => `<div class="wcard bank"><div class="t">Question ${i + 1} · ${b.type}</div><p class="q">${b.s}</p><p class="q"><b>${b.q}</b></p>
         <p class="small" style="font-size:13.5px;color:var(--muted);margin:4px 0">Give reasons for your answer and include any relevant examples. Write at least 250 words.</p>
+        <div class="timer"><button class="btn ghost" data-timer="b${i}" data-secs="2400" data-lab="Start 40:00">Start 40:00</button><span class="t" id="tb${i}"></span></div>
         <label class="done-row"><input type="checkbox" data-bank="${i}"${S.bank[i] ? " checked" : ""}> Done</label></div>`).join("")}`;
   }
 
@@ -1064,22 +1065,22 @@
     } catch (e) { msg.className = "msg err"; msg.textContent = "Could not load. Check your internet connection."; }
   }
 
-  /* speaking timers: one at a time, counted from the clock (works after the screen sleeps or the section is reopened) */
+  /* speaking timers (2:00) and essay timers in the Task 2 Bank (40:00): one at a time, counted from the clock (works after the screen sleeps or the section is reopened) */
   let tick = null, actx = null;
   function paintSpk() {
     if (!tick) return;
     const n = Math.max(0, Math.ceil((tick.end - Date.now()) / 1000)), out = $("#t" + tick.i), btn = $(`[data-timer="${tick.i}"]`);
-    if (n <= 0) { clearInterval(tick.id); tick = null; if (out) out.textContent = "Time!"; if (btn) btn.textContent = "Start 2:00"; beep(); return; }
+    if (n <= 0) { clearInterval(tick.id); tick = null; if (out) out.textContent = "Time!"; if (btn) btn.textContent = btn.dataset.lab || "Start 2:00"; beep(); return; }
     if (out) out.textContent = mmss(n);
     if (btn) btn.textContent = "Stop";
   }
   function timer(btn) {
     const i = btn.dataset.timer, same = tick && tick.i === i;
     if (tick) { clearInterval(tick.id); const o = $("#t" + tick.i); if (o) o.textContent = ""; tick = null; }
-    $$("[data-timer]").forEach((b) => (b.textContent = "Start 2:00"));
+    $$("[data-timer]").forEach((b) => (b.textContent = b.dataset.lab || "Start 2:00"));
     if (same) return;
     try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
-    tick = { i, end: Date.now() + 120000 };
+    tick = { i, end: Date.now() + (+btn.dataset.secs || 120) * 1000 };
     tick.id = setInterval(paintSpk, 250); paintSpk();
   }
   function beep() {

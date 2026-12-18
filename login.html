@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=33"></script>
+<script src="assets/js/theme.js?v=34"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Log in · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=33">
+<link rel="stylesheet" href="assets/css/app.css?v=34">
 <style>
   .lcard{max-width:400px;margin:48px auto;border:1px solid var(--line);border-radius:18px;padding:26px 24px;box-shadow:var(--shadow);background:var(--card)}
   .lcard h1{margin:0 0 4px;font-size:26px}
   .lcard p{margin:0 0 18px;color:var(--muted);font-size:14.5px}
   .lcard label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 6px}
   .lcard .btn{width:100%;margin-top:20px;padding:13px}
-  .pw{position:relative}.pw button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:13px;font-weight:700;color:var(--sec)}
+  .pw{position:relative}.pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:13px;font-weight:700;color:var(--sec);min-width:48px;min-height:40px;padding:0 8px;border-radius:8px;cursor:pointer}.pw input{padding-right:60px}
 </style>
 </head>
 <body>
@@ -34,9 +34,9 @@
   </form>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="assets/js/config.js?v=33"></script>
-<script src="assets/js/auth.js?v=33"></script>
-<script src="assets/js/menu.js?v=33"></script>
+<script src="assets/js/config.js?v=34"></script>
+<script src="assets/js/auth.js?v=34"></script>
+<script src="assets/js/menu.js?v=34"></script>
 <script>
   const next = new URLSearchParams(location.search).get("next");
   const go = (who) => location.replace(next && /^[\w\-]+\.html(\?[\w=&\-]*)?(#[\w=\-]*)?$/.test(next) ? next : who.role === "teacher" ? "teacher.html" : "./");

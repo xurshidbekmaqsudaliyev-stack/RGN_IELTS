@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=33"></script>
+<script src="assets/js/theme.js?v=34"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RGN_IELTS</title>
+<title>Home · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=33">
+<link rel="stylesheet" href="assets/css/app.css?v=34">
 <style>
   .ugrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:8px 0 30px}
   .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:var(--card);box-shadow:var(--shadow)}
@@ -39,11 +39,11 @@
 <body>
 <header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
 <main class="wrap" id="home"><div class="loading">Loading…</div></main>
-<script src="assets/js/config.js?v=33"></script>
+<script src="assets/js/config.js?v=34"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=33"></script>
-<script src="assets/js/hw.js?v=33"></script>
-<script src="assets/js/menu.js?v=33"></script>
+<script src="assets/js/auth.js?v=34"></script>
+<script src="assets/js/hw.js?v=34"></script>
+<script src="assets/js/menu.js?v=34"></script>
 <script>
 (async function () {
   const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -94,12 +94,12 @@
     const st = HW.status(a, reqs, done, last);
     if (a.kind === "extra") {
       const fs = (a.files || []).filter((f) => f.req), ic = fs.some((f) => f.type === "html") ? (a.files.some((f) => f.type === "audio") ? "🎧" : "🖥️") : "📎";
-      return { st, html: `<a class="hwcard" href="extra.html?hw=${a.id}"><span class="num" style="background:#2E6F73;font-size:20px">${ic}</span>
+      return { st, html: `<a class="hwcard ${st.code}" href="extra.html?hw=${a.id}"><span class="num" style="background:#2E6F73;font-size:20px">${ic}</span>
       <div><div class="t">${esc(a.title)}</div><div class="s">Extra · ${HW.fileSummary(fs)}<br>Due ${HW.fmtDue(a.due_at)}</div></div>
       <span class="st ${st.code}">${st.label}</span></a>` };
     }
     const u = IDX.units.find((x) => x.no === a.unit) || { acc: "#888", topic: "" };
-    return { st, html: `<a class="hwcard" href="unit.html?u=${a.unit}&hw=${a.id}"><span class="num" style="background:${RGNTheme.fill(u.acc)}">${String(a.unit).padStart(2, "0")}</span>
+    return { st, html: `<a class="hwcard ${st.code}" href="unit.html?u=${a.unit}&hw=${a.id}"><span class="num" style="background:${RGNTheme.fill(u.acc)}">${String(a.unit).padStart(2, "0")}</span>
       <div><div class="t">Unit ${a.unit} · ${esc(u.topic)}</div><div class="s">${a.sections.map((x) => HW.short[x] || x).join(" · ")}<br>Due ${HW.fmtDue(a.due_at)}</div></div>
       <span class="st ${st.code}">${st.label}</span></a>` };
   }));

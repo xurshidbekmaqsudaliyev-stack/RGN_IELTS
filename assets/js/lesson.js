@@ -421,7 +421,7 @@
     if (t.closest("#prev")) return show(cur - 1);
     if (t.closest("#all")) return revealAll();
     if (t.closest("#fs")) return fullscreen();
-    if (t.closest("#exit")) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.href = "./"; return; }
+    if (t.closest("#exit")) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.href = `unit.html?u=${UNO}`; return; }
     if (t.closest("#mbtn")) return menu();
     const go = t.closest("[data-go]"); if (go) return show(+go.dataset.go);
     if (t.closest("#clock")) { if (tId && tLeft > 0) stopTimer(); else { const p = $("#tpop"); p.hidden = !p.hidden; } return; }
@@ -447,7 +447,7 @@
     U = d;
     const c = U.colors || {};
     if (window.RGNTheme) window.RGNTheme.unitColors(c, "1A");
-    document.title = `Unit ${U.no} · ${U.topic} · Smartboard lesson`;
+    document.title = `Smartboard · Unit ${U.no} · ${U.topic} · RGN_IELTS`;
     $("#uname").innerHTML = `Unit ${U.no} <span>·</span> ${U.topic}`;
     build();
     // vocabulary/chunk texts are shown on reveal (they are not answers from the database)

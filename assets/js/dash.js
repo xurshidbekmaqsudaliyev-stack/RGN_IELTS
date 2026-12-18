@@ -342,12 +342,18 @@
   }
 
   /* ---------- Telegram reminder ---------- */
+  // what to do, in words students recognise: the file names for extra homework, the parts for a unit
+  const remindSub = (a) => {
+    if (a.kind !== "extra") return sub(a);
+    const names = (a.files || []).filter((f) => f.req).map((f) => f.name.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim());
+    return names.length > 3 ? `${names.length} tasks` : names.join(" · ");
+  };
   async function remind(aid) {
     const a = D.A.find((x) => x.id === aid), g = C.groups.find((x) => x.id === gid);
     const left = D.S.filter((s) => !["done", "late"].includes(cell(s.user_id, a).st.code)).map((s) => s.display_name.split(/\s+/)[0]);
     const past = Date.now() > new Date(a.due_at).getTime();
     const txt = !left.length ? `✅ Everyone has finished ${title(a)}. Well done, ${g.name}! 👏`
-      : `📌 Homework reminder\n${title(a)} (${sub(a)})\n${past ? "was due" : "is due"} ${HW.fmtDue(a.due_at)}.\n\nStill to finish: ${left.join(", ")}.\n\nLog in: ${SITE}`;
+      : `📌 Homework reminder\n${title(a)} (${remindSub(a)})\n${past ? "was due" : "is due"} ${HW.fmtDue(a.due_at)}.\n\nStill to finish: ${left.join(", ")}.\n\nLog in: ${SITE}`;
     try { await navigator.clipboard.writeText(txt); toast("Copied. Paste it into your Telegram group."); }
     catch (e) { modal(`<h3>Telegram reminder</h3><p class="msg">Copy this text and paste it into your group:</p><textarea rows="8" style="width:100%">${esc(txt)}</textarea>`); $(".dmodal textarea").select(); }
   }

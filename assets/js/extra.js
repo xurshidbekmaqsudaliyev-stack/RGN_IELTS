@@ -40,6 +40,7 @@
 
   /* ---------- list of files ---------- */
   async function renderList() {
+    document.title = `${A.title || "Extra homework"} · RGN_IELTS`;
     document.body.classList.remove("viewer");
     const files = A.files || [];
     const reqs = files.filter((f) => f.req).map((f) => ({ key: f.key }));
@@ -126,13 +127,14 @@ window.addEventListener("load",function(){size();setTimeout(size,600);var m=find
     const f = (A.files || [])[i];
     if (!f || f.type !== "html") { location.replace(`extra.html?hw=${A.id}`); return; }
     document.body.classList.add("viewer");
+    document.title = `${HW.pretty(f)} · ${A.title || "Extra homework"} · RGN_IELTS`;
     const audios = (A.files || []).filter((x) => x.type === "audio" && !x.req);
     const urls = await signed(audios.map((x) => x.path));
     app.outerHTML = `<div class="vbar"><a class="back" href="extra.html?hw=${A.id}" title="Back to the homework">←</a>
         <div class="vt">${esc(HW.pretty(f))}<small>${esc(A.title || "Extra homework")}</small></div>
         ${audios.length ? `<span class="vaud" id="vaud" hidden>${audios.map((x) => `<audio controls preload="auto" src="${urls[x.path] || ""}" title="${esc(x.name)}"></audio>`).join("")}</span>` : ""}
         <span class="vst" id="vst"></span>
-        ${isStudent() ? `<button class="vbtn pri" id="vdone">I've finished</button>` : `<span class="chip">Teacher preview</span>`}
+        ${isStudent() ? `<button class="vbtn pri" id="vdone">Mark as done</button>` : `<span class="chip">Teacher preview</span>`}
         <button class="vbtn" id="vfull" title="Full screen">⛶</button></div>
       <div class="vnote" id="vnote" hidden>This test is made for a laptop, so it is shown smaller here. Pinch to zoom, or turn your phone sideways. Your score is still saved. <button class="vx" id="vnx" aria-label="Close">✕</button></div>
       <div class="fbox" id="fbox"><iframe id="frame" title="${esc(f.name)}" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="autoplay; fullscreen"></iframe></div>`;
@@ -140,15 +142,15 @@ window.addEventListener("load",function(){size();setTimeout(size,600);var m=find
     const show = () => {
       const s = scored(f.key);
       if (s) { vst.className = "vst ok"; vst.textContent = `Recorded score: ${s.score}/${s.total}`; }
-      else if (isDone(f.key)) { vst.className = "vst ok"; vst.textContent = "Finished ✓"; }
+      else if (isDone(f.key)) { vst.className = "vst ok"; vst.textContent = "Done ✓"; }
       else { vst.className = "vst"; vst.textContent = locked() ? "Deadline passed: practice only" : ""; }
       const b = $("#vdone"); if (b) b.hidden = isDone(f.key) || locked();
     };
     show();
     $("#vfull").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
     if ($("#vdone")) $("#vdone").onclick = async () => {
-      if (!confirm("Mark this test as finished? If you click the test's own Check Answers button, your score is saved automatically.")) return;
-      if (await record(f.key, 0, 0)) { toast("Marked as finished ✓"); show(); }
+      if (!confirm("Mark this test as done? If you press the test's own Check Answers button, your score is saved automatically.")) return;
+      if (await record(f.key, 0, 0)) { toast("Marked as done ✓"); show(); }
     };
     let testW = 0;
     const refit = () => { fitFrame(frame, testW); const n = $("#vnote"); if (n && !n.dataset.closed) n.hidden = !$("#fbox").classList.contains("fitted"); };
