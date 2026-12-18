@@ -1,4 +1,6 @@
 /* RGN_IELTS · light / dark / auto appearance. Loaded in <head> so pages never flash the wrong colours. */
+/* the site version (from this script's ?v=), added to data files so an update is never served from an old cache */
+window.RGN_DV = (function () { try { return (document.currentScript.src.split("?v=")[1] || "").split("&")[0]; } catch (e) { return ""; } })();
 (function () {
   var K = "rgn:theme";
   var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -16,10 +18,21 @@
     return "#" + f(0) + f(8) + f(4);
   }
   function bright(c) { var x = hsl(c); return hex(x[0], Math.min(x[1], .62), Math.min(.74, Math.max(.64, x[2]))); }
+  /* a darker shade of a colour that keeps white text readable (contrast 4.6:1 or more), for buttons and badges */
+  function lum(c) { var n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }).reduce(function (a, v, i) { return a + v * [.2126, .7152, .0722][i]; }, 0); }
+  var FC = {};
+  function fill(c) {
+    if (!c || c.charAt(0) !== "#" || c.length !== 7) return c;
+    if (FC[c]) return FC[c];
+    var x = hsl(c), l = x[2], out = c;
+    while (1.05 / (lum(out) + .05) < 4.6 && l > .05) { l -= .01; out = hex(x[0], x[1], l); }
+    return (FC[c] = out);
+  }
   function paintUnit() {
     if (!UC) return;
     var st = document.documentElement.style, dk = document.documentElement.getAttribute("data-theme") === "dark";
     ["acc", "sec", "ter"].forEach(function (k) { if (UC[k]) st.setProperty("--" + k, dk ? bright(UC[k]) : UC[k]); });
+    if (UC.acc) st.setProperty("--acc-fill", fill(UC.acc));
     if (UC.acc) st.setProperty("--acc-soft", dk ? bright(UC.acc) + "26" : UC.acc + (UC.soft || "18"));
     if (UC.sec) { if (dk) st.setProperty("--sec-soft", bright(UC.sec) + "22"); else st.removeProperty("--sec-soft"); }
   }
@@ -37,6 +50,7 @@
     get: pref,
     set: function (v) { try { localStorage.setItem(K, v); } catch (e) {} apply(); document.dispatchEvent(new Event("rgn-theme")); },
     unitColors: function (c, soft) { UC = { acc: c.acc, sec: c.sec, ter: c.ter, soft: soft }; paintUnit(); },
+    fill: fill,
     isDark: function () { return document.documentElement.getAttribute("data-theme") === "dark"; },
   };
 })();

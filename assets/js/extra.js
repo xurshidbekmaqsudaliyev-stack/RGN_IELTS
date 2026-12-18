@@ -25,7 +25,7 @@
   async function record(key, score, total) {
     if (!isStudent()) return null;
     const { data, error } = await RGN.sb.rpc("record_extra", { p_assignment: A.id, p_key: key, p_score: score || 0, p_total: total || 0 });
-    if (error) { toast(/deadline/i.test(error.message) ? "The deadline has passed, so this was not recorded." : "Could not save: " + error.message); return null; }
+    if (error) { toast(/deadline/i.test(error.message) ? "The deadline has passed, so this was not recorded." : "Could not save. " + RGN.friendly(error)); return null; }
     await loadAttempts();
     return data;
   }
@@ -141,7 +141,7 @@ window.addEventListener("load",function(){var m=find();base=m?m.join("/"):null;n
       if (error) throw error;
       frame.srcdoc = inject(await data.text());
     } catch (err) {
-      frame.srcdoc = `<p style="font:16px sans-serif;padding:30px">Could not open this test: ${esc(err.message || err)}</p>`;
+      frame.srcdoc = `<p style="font:16px sans-serif;padding:30px">Could not open this test. ${esc(RGN.friendly(err))}</p>`;
     }
   }
 
@@ -215,7 +215,7 @@ window.addEventListener("load",function(){var m=find();base=m?m.join("/"):null;n
         if (!confirm(`Delete “${A.title || "this homework"}” for good?\n\nIts files will be deleted and students' scores for it will no longer count. This cannot be undone.`)) return;
         ed.disabled = true;
         const { error } = await RGN.sb.from("assignments").delete().eq("id", A.id);
-        if (error) { ed.disabled = false; alert("Could not delete: " + error.message); return; }
+        if (error) { ed.disabled = false; alert("Could not delete. " + RGN.friendly(error)); return; }
         if ((A.files || []).length) await RGN.sb.storage.from(BUCKET).remove(A.files.map((f) => f.path));
         location.href = "teacher.html"; return;
       }
@@ -226,9 +226,10 @@ window.addEventListener("load",function(){var m=find();base=m?m.join("/"):null;n
       const m = $("#e-msg"), title = $("#e-title").value.trim(), d = $("#e-date").value, tm = $("#e-time").value || "23:59", due = new Date(`${d}T${tm}:00`);
       if (!title) { m.className = "msg err"; m.textContent = "Give the homework a title."; return; }
       if (!d || isNaN(due)) { m.className = "msg err"; m.textContent = "Check the deadline date and time."; return; }
+      if (due.getTime() !== new Date(A.due_at).getTime() && due.getTime() < Date.now() && !confirm("This deadline is in the past, so the homework will close now. Save it anyway?")) return;
       sv.disabled = true; m.className = "msg"; m.textContent = "Saving…";
       const { error } = await RGN.sb.from("assignments").update({ title, note: $("#e-note").value.trim(), due_at: due.toISOString(), allow_late: $("#e-late").checked }).eq("id", A.id);
-      if (error) { sv.disabled = false; m.className = "msg err"; m.textContent = error.message; return; }
+      if (error) { sv.disabled = false; m.className = "msg err"; m.textContent = "Not saved. " + RGN.friendly(error); return; }
       toast("Saved ✓"); await reload(); return;
     }
     if (sv && sv.dataset.tsave === "add") {
@@ -243,13 +244,13 @@ window.addEventListener("load",function(){var m=find();base=m?m.join("/"):null;n
           const f = picked[i], k = ++next, type = HW.fileType(f.name, f.type), path = `${A.group_id}/${A.id}/${k}-${safeName(f.name)}`;
           m.className = "msg"; m.textContent = `Uploading ${i + 1} of ${picked.length}: ${f.name}…`;
           const { error } = await RGN.sb.storage.from(BUCKET).upload(path, f, { contentType: f.type || (type === "html" ? "text/html" : "application/octet-stream"), upsert: false });
-          if (error) throw new Error(`${f.name}: ${error.message}`);
+          if (error) throw new Error(`${f.name}: ${RGN.friendly(error)}`);
           done.push(path); files.push({ path, name: f.name, type, size: f.size, key: "f:" + k });
         }
         await saveFiles(files);
       } catch (err) {
         if (done.length) await RGN.sb.storage.from(BUCKET).remove(done);
-        sv.disabled = false; m.className = "msg err"; m.textContent = "Not added: " + err.message; return;
+        sv.disabled = false; m.className = "msg err"; m.textContent = "Not added. " + RGN.friendly(err); return;
       }
       picked = []; toast("Files added ✓"); await reload(); return;
     }
@@ -259,7 +260,7 @@ window.addEventListener("load",function(){var m=find();base=m?m.join("/"):null;n
       if (!confirm(`Remove “${HW.pretty(f)}” from this homework?\n\nStudents will no longer see it, and any scores for it will stop counting.`)) return;
       rm.disabled = true;
       try { await saveFiles((A.files || []).filter((x) => x.key !== f.key).map((x) => Object.assign({}, x))); await RGN.sb.storage.from(BUCKET).remove([f.path]); }
-      catch (err) { rm.disabled = false; alert("Could not remove: " + err.message); return; }
+      catch (err) { rm.disabled = false; alert("Could not remove. " + RGN.friendly(err)); return; }
       toast("Removed ✓"); await reload(); return;
     }
   });

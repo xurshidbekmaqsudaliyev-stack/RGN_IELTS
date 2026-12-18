@@ -43,7 +43,7 @@
     list.innerHTML = data.units.map((u) => {
       const live = data.live.includes(u.no), on = u.no === cur;
       return `<a class="mitem${on ? " on" : ""}${live ? "" : " off"}" href="${live ? "unit.html?u=" + u.no : "#"}"${live ? "" : ' aria-disabled="true" tabindex="-1"'}>
-        <span class="mnum" style="background:${live ? u.acc : "var(--line2)"}">${LET(u.no)}</span>
+        <span class="mnum" style="${live ? "background:" + RGNTheme.fill(u.acc) : "background:var(--panel);color:var(--muted);border:1px solid var(--line2)"}">${LET(u.no)}</span>
         <span class="mt">${u.topic}<small>${live ? (on ? "You are here" : "Open") : "Coming soon"}</small></span></a>`;
     }).join("");
   }
@@ -83,5 +83,5 @@
   }
   account();
 
-  fetch("data/units/index.json").then((r) => r.json()).then((d) => { data = d; render(); }).catch(() => (list.textContent = "Could not load the units."));
+  fetch(`data/units/index.json?v=${window.RGN_DV || ""}`).then((r) => r.json()).then((d) => { data = d; render(); }).catch(() => (list.textContent = "Could not load the units."));
 })();

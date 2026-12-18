@@ -295,7 +295,7 @@
     btn.dataset.act = "check"; btn.dataset.warned = ""; btn.innerHTML = ex.kind === "open" ? openBtn() : "Check answers";
     $(".score", el).hidden = true; $(".msg", el).textContent = "";
     delete S.res[ex.id]; save();
-    if (ex.id === "5") { RX = null; if ($("#rxTimer")) { RX = { end: Date.now() + 20 * 60000, paused: false, left: 20 * 60 }; paintRx(); } }
+    if (ex.id === "5") { RX = null; delete S.rx; if ($("#rxTimer")) { RX = newRx(); saveRx(); paintRx(); } else save(); }
   }
 
   function mountExercise(el, ex) {
@@ -388,7 +388,7 @@
       WROWS[task] = up.data; HWDONE.add("w:" + task); HWLAST = up.data.submitted_at;
       const box = btn.closest("[data-sub]"); box.outerHTML = submitBox(task, btn.dataset.field);
       lockWriting(); paintUnsent();
-    } catch (e) { btn.disabled = false; msg.className = "msg err"; msg.textContent = "Could not submit: " + (e.message || e); }
+    } catch (e) { btn.disabled = false; msg.className = "msg err"; msg.textContent = "Could not submit. " + RGN.friendly(e); }
   }
   function lockWriting() {
     if (WROWS.task2 && WROWS.task2.submitted_at) { const t = $('[data-w="essay"]'); if (t) t.readOnly = true; }
@@ -481,6 +481,16 @@
   /* ---------- exam-style reading screen ---------- */
   let rxTimer = null, RX = null;
   const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+  // The timer is saved with the student's answers, so a reload carries on instead of starting again.
+  // A timer that ran out more than 6 hours ago starts fresh (a new sitting).
+  const newRx = () => ({ end: Date.now() + 20 * 60000, paused: false, left: 20 * 60 });
+  function saveRx() { if (RX) { S.rx = { end: RX.end, paused: RX.paused, left: RX.left }; save(); } }
+  function loadRx() {
+    const r = S.rx;
+    if (!r || typeof r.end !== "number") return null;
+    if (!r.paused && r.end < Date.now() - 6 * 3600000) return null;
+    return { end: r.end, paused: !!r.paused, left: +r.left || 0 };
+  }
   const rxLeft = () => (!RX ? 0 : RX.paused ? RX.left : Math.max(0, Math.ceil((RX.end - Date.now()) / 1000)));
   function paintRx() {
     const tEl = $("#rxTimer"); if (!tEl || !RX) return;
@@ -528,11 +538,11 @@
       split.addEventListener("pointermove", move); split.addEventListener("pointerup", up);
     });
     // timer: 20 minutes, tap to pause. It runs on the clock, so it stays right after sleep or a section change.
-    if (!RX) RX = { end: Date.now() + 20 * 60000, paused: false, left: 20 * 60 };
+    if (!RX) { RX = loadRx() || newRx(); saveRx(); }
     $("#rxTimer").addEventListener("click", () => {
       if (rxLeft() <= 0) return;
       if (RX.paused) { RX.end = Date.now() + RX.left * 1000; RX.paused = false; } else { RX.left = rxLeft(); RX.paused = true; }
-      paintRx();
+      saveRx(); paintRx();
     });
     clearInterval(rxTimer); rxTimer = setInterval(paintRx, 250); paintRx();
     // highlights, notes and text size
@@ -1119,7 +1129,7 @@
     if (m) section(m[1]); else overview();
   }
 
-  fetch(`data/units/unit${PAD}.json`).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((d) => {
+  fetch(`data/units/unit${PAD}.json?v=${window.RGN_DV || ""}`).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((d) => {
     U = d;
     const c = U.colors || {};
     if (window.RGNTheme) window.RGNTheme.unitColors(c, "18");

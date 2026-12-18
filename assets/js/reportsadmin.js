@@ -53,7 +53,7 @@
   }
   async function update(id, row, msg) {
     const { error } = await sb.from("reports").update(row).eq("id", id);
-    if (error) { alert(error.message); return; }
+    if (error) { alert(RGN.friendly(error)); return; }
     Object.assign(R.find((r) => r.id === id), row);
     await recount(); draw(); if (msg) toast(msg);
   }
@@ -74,7 +74,7 @@
         if (!confirm("Delete this report for good? This cannot be undone.")) return;
         const r = R.find((x) => x.id === d.dataset.del);
         const { error } = await sb.from("reports").delete().eq("id", r.id);
-        if (error) { alert(error.message); return; }
+        if (error) { alert(RGN.friendly(error)); return; }
         if (r.image) await sb.storage.from("reports").remove([r.image]);
         R = R.filter((x) => x.id !== r.id); await recount(); draw(); toast("Deleted");
       }
@@ -85,7 +85,7 @@
     render: async (m, g, rc) => {
       main = m; getCtx = g; recount = rc || (async () => {}); C = g(); bind();
       main.innerHTML = `<section class="shead"><div class="kick">Teacher area</div><h2>Reports</h2></section>${C.tabsHtml()}<div class="loading" id="rp-root">Loading…</div>`;
-      try { await load(); } catch (e) { $("#rp-root").textContent = "Could not load reports: " + e.message; return; }
+      try { await load(); } catch (e) { $("#rp-root").textContent = "Could not load reports. " + RGN.friendly(e); return; }
       draw();
     },
   };

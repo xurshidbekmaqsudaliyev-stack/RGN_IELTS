@@ -29,7 +29,7 @@
     const email = login.includes("@") ? login : `${login}@${DOMAIN}`;
     const { error } = await sb.auth.signInWithPassword({ email, password });
     cache = null;
-    if (error) throw new Error(/invalid/i.test(error.message) ? "Wrong username or password." : error.message);
+    if (error) throw new Error(/invalid/i.test(error.message) ? "Wrong username or password." : friendly(error));
     return me();
   }
   async function signOut() { await sb.auth.signOut(); cache = null; }
@@ -55,5 +55,20 @@
     return who;
   }
 
-  window.RGN = { sb, me, signIn, signOut, token, teacherAction, requireLogin, DOMAIN };
+  // Turn a server or network error into a plain sentence. Our own short messages pass through;
+  // technical ones are replaced (the original goes to the browser console for fixing).
+  const TECH = /violates|constraint|relation|column|syntax|PGRST|null value|duplicate key|does not exist|Database error|status code|unexpected|undefined|TypeError|JSON|schema|function|sql|\bat\b .*:\d+/i;
+  function friendly(e) {
+    const raw = String((e && (e.message || e.error_description || e.error)) || e || "").trim();
+    if (raw) console.warn("[RGN]", raw);
+    if (/Failed to fetch|NetworkError|Load failed|network|ERR_INTERNET/i.test(raw) || navigator.onLine === false) return "No internet connection. Check it and try again.";
+    if (/JWT|jwt|token|not authenticated|log in again|session/i.test(raw)) return "Your login has expired. Please log out and log in again.";
+    if (/row-level|policy|permission denied|42501/i.test(raw)) return "You are not allowed to do this.";
+    if (/duplicate key|already exists|23505/i.test(raw)) return "This already exists.";
+    if (/too large|payload|maximum allowed size|exceeded|\b413\b/i.test(raw)) return "The file is too big.";
+    if (/timeout|timed out|\b50[0234]\b|bad gateway|unavailable/i.test(raw)) return "The server did not answer. Try again in a minute.";
+    if (raw && raw.length <= 120 && !TECH.test(raw)) return /[.!?]$/.test(raw) ? raw : raw + ".";
+    return "Something went wrong. Please try again in a minute.";
+  }
+  window.RGN = { sb, me, signIn, signOut, token, teacherAction, requireLogin, DOMAIN, friendly };
 })();

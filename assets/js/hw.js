@@ -48,7 +48,7 @@
   const units = {};
   function unitData(n) {
     const p = String(n).padStart(2, "0");
-    return units[n] || (units[n] = fetch(`data/units/unit${p}.json`).then((r) => r.json()));
+    return units[n] || (units[n] = fetch(`data/units/unit${p}.json?v=${window.RGN_DV || ""}`).then((r) => r.json()));
   }
 
   /* ---------- extra homework files ---------- */

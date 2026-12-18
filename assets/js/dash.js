@@ -41,8 +41,8 @@
     const [att, wr, idx] = ids.length ? await Promise.all([
       fetchAll(() => sb.from("attempts").select("id, student_id, assignment_id, ex, score, total, results, created_at").in("assignment_id", ids).order("id")),
       fetchAll(() => sb.from("writing").select("*").in("assignment_id", ids).order("id")),
-      fetch("data/units/index.json").then((r) => r.json()),
-    ]) : [[], [], await fetch("data/units/index.json").then((r) => r.json())];
+      fetch(`data/units/index.json?v=${window.RGN_DV || ""}`).then((r) => r.json()),
+    ]) : [[], [], await fetch(`data/units/index.json?v=${window.RGN_DV || ""}`).then((r) => r.json())];
     units = idx.units;
     const reqs = {};
     for (const a of A) reqs[a.id] = await HW.reqsOf(a);
@@ -87,7 +87,7 @@
     if (!C.groups.length) { main.innerHTML = `<section class="shead"><div class="kick">Teacher area</div><h2>Dashboard</h2></section>${C.tabsHtml()}<p class="msg">Create a group first.</p>`; return; }
     if (!gid || !C.groups.some((g) => g.id === gid)) gid = C.groups[0].id;
     main.innerHTML = `<section class="shead"><div class="kick">Teacher area</div><h2>Dashboard</h2><p>Who has done what, what the class finds hard, and whose writing needs marking.</p></section>${C.tabsHtml()}<div class="loading">Loading results…</div>`;
-    try { await loadGroup(); } catch (e) { main.querySelector(".loading").textContent = "Could not load: " + e.message; return; }
+    try { await loadGroup(); } catch (e) { main.querySelector(".loading").textContent = "Could not load. " + RGN.friendly(e); return; }
     draw();
   }
 
@@ -143,7 +143,7 @@
     box.innerHTML = `<div class="loading">Loading…</div>`;
     const { data, error } = await RGN.sb.rpc("class_rank", { p_group: gid });
     if (!$("#dview") || view !== "rank") return;
-    if (error) { box.innerHTML = `<p class="msg err">Could not load the rank: ${esc(error.message)}</p>`; return; }
+    if (error) { box.innerHTML = `<p class="msg err">Could not load the rank. ${esc(RGN.friendly(error))}</p>`; return; }
     const medal = (r) => (r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : r);
     box.innerHTML = !data || !data.length || !data[0].total ? `<p class="msg">The rank starts when you set the first homework.</p>` :
       `<div class="gcard"><table class="rank"><tr><th></th><th>Student</th><th>Points</th><th></th><th>Homework done</th><th>Average score</th></tr>
@@ -243,7 +243,7 @@
       const marks = { tr: m.tr, cc: m.cc, lr: m.lr, gra: m.gra, overall: o };
       msg.className = "msg"; msg.textContent = "Saving…";
       const { error } = await sb.from("writing").update({ marks, comment: $("#mcom").value.trim(), marked_at: new Date().toISOString() }).eq("id", w.id);
-      if (error) { msg.className = "msg err"; msg.textContent = error.message; return; }
+      if (error) { msg.className = "msg err"; msg.textContent = "Not saved. " + RGN.friendly(error); return; }
       Object.assign(w, { marks, comment: $("#mcom").value.trim(), marked_at: new Date().toISOString() });
       const nx = D.wr.filter((x) => x.submitted_at && !x.marked_at).sort((x, y) => (x.submitted_at < y.submitted_at ? -1 : 1))[0];
       closeModal(); draw();
@@ -372,7 +372,7 @@
       const ws2 = XLSX.utils.aoa_to_sheet([wh].concat(wrows)); ws2["!cols"] = wh.map((h, i) => ({ wch: i === 11 ? 60 : i === 1 ? 26 : 14 }));
       XLSX.utils.book_append_sheet(wb, ws2, "Writing");
       XLSX.writeFile(wb, `RGN_IELTS ${g.name} ${new Date().toISOString().slice(0, 10)}.xlsx`);
-    } catch (e) { alert(e.message); }
+    } catch (e) { alert(RGN.friendly(e)); }
     btn.disabled = false;
   }
 

@@ -6,13 +6,13 @@
   .rpt{width:min(520px,100%);background:var(--card,#fff);color:var(--ink,#1b2333);border:1px solid var(--line,#e3e6ec);border-radius:18px;box-shadow:0 18px 48px rgba(0,0,0,.28);padding:20px;font-family:var(--sans,Inter,system-ui,sans-serif)}
   .rpt h3{margin:0 0 4px;font-size:20px}.rpt .about{font-size:14px;color:var(--muted,#667);margin:0 0 14px}
   .rpt label.l{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
-  .rpt textarea{width:100%;min-height:110px;font:inherit;font-size:15px;line-height:1.5;padding:10px 12px;border:1px solid var(--line,#ccd);border-radius:12px;background:var(--field,#fff);color:inherit;resize:vertical;box-sizing:border-box}
+  .rpt textarea{width:100%;min-height:110px;font:inherit;font-size:16px;line-height:1.5;padding:10px 12px;border:1px solid var(--line,#ccd);border-radius:12px;background:var(--field,#fff);color:inherit;resize:vertical;box-sizing:border-box}
   .rpt .shot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13.5px;color:var(--muted,#667)}
   .rpt .shot img{max-height:90px;max-width:160px;border-radius:8px;border:1px solid var(--line,#ccd)}
   .rpt .shot button,.rpt .pick{border:1px solid var(--line,#ccd);background:var(--panel,#f5f6f8);color:inherit;border-radius:9px;padding:7px 11px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
   .rpt .chk{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:12px}
   .rpt .acts{display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}
-  .rpt .acts .send{background:var(--acc,#c8553d);color:#fff;border:0;border-radius:11px;padding:11px 18px;font:inherit;font-weight:800;cursor:pointer}
+  .rpt .acts .send{background:var(--acc-fill,#c35037);color:#fff;border:0;border-radius:11px;padding:11px 18px;font:inherit;font-weight:800;cursor:pointer}
   .rpt .acts .cancel{background:transparent;border:1px solid var(--line,#ccd);color:inherit;border-radius:11px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
   .rpt .m{font-size:14px}.rpt .m.err{color:var(--bad,#b3261e)}.rpt .m.ok{color:var(--ok,#1e7f4f);font-weight:700}
   .rpt .mine{margin-top:18px;border-top:1px solid var(--line,#e3e6ec);padding-top:12px}
@@ -85,14 +85,14 @@
           const f = await shrink(file), ext = (f.type.split("/")[1] || "png").replace("jpeg", "jpg");
           const path = `${who.user.id}/${Date.now()}.${ext}`;
           const up = await RGN.sb.storage.from("reports").upload(path, f, { contentType: f.type });
-          if (up.error) throw new Error("The picture could not be uploaded: " + up.error.message);
+          if (up.error) throw new Error("The picture could not be uploaded. " + RGN.friendly(up.error));
           image = path;
         }
         const context = { title: where, browser: navigator.userAgent, screen: `${innerWidth}×${innerHeight}`, theme: document.documentElement.dataset.theme || "light" };
         if (hasAns && $("#rptAns") && $("#rptAns").checked) { context.answers = ctx.answers; if (ctx.result) context.result = ctx.result; }
         const page = location.pathname.split("/").pop() + location.search + location.hash;
         const { error } = await RGN.sb.from("reports").insert({ student_id: who.user.id, page, unit: ctx.unit || null, section: ctx.section || null, ex: ctx.ex || null, context, message: msg, image, status: "open" });
-        if (error) throw new Error(/row-level|policy/i.test(error.message) ? "You have sent a lot of reports today. Please try again tomorrow, or tell your teacher in class." : error.message);
+        if (error) throw new Error(/row-level|policy/i.test(error.message) ? "You have sent a lot of reports today. Please try again tomorrow, or tell your teacher in class." : RGN.friendly(error));
         m.className = "m ok"; m.textContent = "✓ Sent. Thank you! Your teacher will look at it.";
         setTimeout(close, 1800);
       } catch (e) { btn.disabled = false; m.className = "m err"; m.textContent = e.message || String(e); }

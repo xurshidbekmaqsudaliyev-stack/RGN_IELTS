@@ -31,7 +31,7 @@
       sb.from("groups").select("id, name, created_at").order("created_at"),
       sb.from("students").select("user_id, display_name, username, group_id, active, created_at").order("display_name"),
       sb.from("assignments").select("*").order("due_at", { ascending: false }),
-      fetch("data/units/index.json").then((r) => r.json()),
+      fetch(`data/units/index.json?v=${window.RGN_DV || ""}`).then((r) => r.json()),
     ]);
     if (g.error || s.error || a.error) throw new Error((g.error || s.error || a.error).message);
     groups = g.data; students = s.data; assignments = a.data;
@@ -49,7 +49,8 @@
   }
 
   function renderHw() {
-    const d = new Date(Date.now() + 3 * 864e5), iso = d.toISOString().slice(0, 10);
+    const ymd = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+    const d = new Date(Date.now() + 3 * 864e5), iso = ymd(d), today = ymd(new Date());
     const now = Date.now();
     const card = (a) => {
       const g = groups.find((x) => x.id === a.group_id);
@@ -72,7 +73,7 @@
           <div><label class="msg" style="font-weight:700">Group</label><select id="hwg">${groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select></div>
           ${hwMode === "unit" ? `<div><label class="msg" style="font-weight:700">Unit</label><select id="hwu">${liveUnits.map((u) => `<option value="${u.no}">Unit ${u.no} · ${esc(u.topic)}</option>`).join("")}</select></div>`
             : `<div><label class="msg" style="font-weight:700">Title</label><input class="line" id="hwtitle" placeholder="e.g. Listening Test 3 + Reading: Taste buds"></div>`}
-          <div><label class="msg" style="font-weight:700">Deadline date</label><input class="line" type="date" id="hwd" value="${iso}"></div>
+          <div><label class="msg" style="font-weight:700">Deadline date</label><input class="line" type="date" id="hwd" value="${iso}" min="${today}"></div>
           <div><label class="msg" style="font-weight:700">Deadline time</label><input class="line" type="time" id="hwt" value="23:59"></div>
         </div>
         ${hwMode === "unit" ? `<label class="msg" style="font-weight:700;display:block;margin:14px 0 6px">Sections</label>
@@ -107,7 +108,7 @@
   }
   const safeName = (n) => n.normalize("NFKD").replace(/[^\w.\-]+/g, "_").replace(/_+/g, "_").slice(-80);
 
-  async function addExtra(t, m) {
+  async function addExtra(t, m, dueOk) {
     const gid = $("#hwg").value, title = $("#hwtitle").value.trim(), d = $("#hwd").value, tm = $("#hwt").value || "23:59";
     const err = (x) => { m.className = "msg err"; m.textContent = x; };
     if (!groups.length) return err("Create a group first.");
@@ -116,6 +117,7 @@
     if (picked.some((f) => f.size > MAXB)) return err("One of the files is bigger than 50 MB. Remove it or make it smaller.");
     const due = new Date(`${d}T${tm}:00`);
     if (!d || isNaN(due)) return err("Check the deadline date and time.");
+    if (dueOk && !dueOk(due, m)) return;
     const id = crypto.randomUUID(), done = [], files = [];
     t.disabled = true;
     try {
@@ -124,16 +126,16 @@
         m.className = "msg"; m.textContent = `Uploading ${i + 1} of ${picked.length}: ${f.name}…`;
         const type = HW.fileType(f.name, f.type);
         const { error } = await sb.storage.from("homework").upload(path, f, { contentType: f.type || (type === "html" ? "text/html" : "application/octet-stream"), upsert: false });
-        if (error) throw new Error(`${f.name}: ${error.message}`);
+        if (error) throw new Error(`${f.name}: ${RGN.friendly(error)}`);
         done.push(path);
         files.push({ path, name: f.name, type, size: f.size });
       }
       const reqs = HW.markReqs(files);
       const { error } = await sb.from("assignments").insert({ id, group_id: gid, kind: "extra", unit: null, sections: [], reqs, files, title, note: $("#hwnote").value.trim(), due_at: due.toISOString(), allow_late: $("#hwlate").checked });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(RGN.friendly(error));
     } catch (e) {
       if (done.length) await sb.storage.from("homework").remove(done);
-      t.disabled = false; return err("Not saved: " + e.message);
+      t.disabled = false; return err("Not saved. " + RGN.friendly(e));
     }
     picked = [];
     await load(); render();
@@ -168,10 +170,25 @@
     ok.forEach((c) => (c.group = gname));
     const box = $(".result", card);
     box.innerHTML = `${ok.length ? `<div class="tip"><b>${ok.length} account${ok.length === 1 ? "" : "s"} created.</b> Print or copy these slips now; the passwords will not be shown again.
-        <div class="row" style="margin-top:8px"><button class="btn" data-print>Print login slips</button></div></div>
+        <div class="row" style="margin-top:8px"><button class="btn" data-print>Print login slips</button> <button class="small-btn" data-copyall>Copy all</button> <span class="msg" data-copymsg></span></div></div>
         <div class="slip-list">${ok.map(slipHtml).join("")}</div>` : ""}
       ${bad.length ? `<p class="msg err">Not created: ${bad.map((b) => esc(b.name) + " (" + esc(b.error) + ")").join(", ")}</p>` : ""}`;
     const p = $("[data-print]", box); if (p) p.onclick = () => printSlips(ok);
+    const c = $("[data-copyall]", box);
+    if (c) c.onclick = async () => {
+      const text = ok.map((x) => `${x.name}\nUsername: ${x.username}\nPassword: ${x.password}\nLog in at ${SITE}login.html`).join("\n\n");
+      const m = $("[data-copymsg]", box);
+      if (await copyText(text)) { m.className = "msg"; m.textContent = `Copied ${ok.length} login${ok.length === 1 ? "" : "s"} ✓`; }
+      else { m.className = "msg err"; m.textContent = "Could not copy. Select the slips and copy them by hand."; }
+    };
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+    try {
+      const ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;left:-9999px;top:0";
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok;
+    } catch (e) { return false; }
   }
 
   async function refreshKeep(cardId, after) {
@@ -185,7 +202,14 @@
     const tb = t.closest("[data-tab]"); if (tb) { tab = tb.dataset.tab; render(); return; }
     const md = t.closest("[data-mode]"); if (md) { hwMode = md.dataset.mode; renderHw(); return; }
     if (t.matches("[data-unpick]")) { picked.splice(+t.dataset.unpick, 1); $("#picked").innerHTML = pickedHtml(); return; }
-    if (t.id === "hwadd" && hwMode === "extra") { await addExtra(t, $("#hwmsg")); return; }
+    // A new homework must end in the future; under an hour away needs a yes.
+    const dueOk = (due, m) => {
+      const left = due.getTime() - Date.now();
+      if (left <= 0) { m.className = "msg err"; m.textContent = "This deadline is already in the past. Choose a later date or time."; return false; }
+      if (left < 3600e3 && !confirm(`The deadline is in ${Math.max(1, Math.round(left / 60000))} minutes. Set it anyway?`)) return false;
+      return true;
+    };
+    if (t.id === "hwadd" && hwMode === "extra") { await addExtra(t, $("#hwmsg"), dueOk); return; }
     if (t.id === "hwadd") {
       const m = $("#hwmsg"), secs = $$("#hwform .checks input[value]:checked").map((x) => x.value);
       const d = $("#hwd").value, tm = $("#hwt").value || "23:59";
@@ -194,11 +218,12 @@
       if (!d) { m.className = "msg err"; m.textContent = "Choose a deadline date."; return; }
       const due = new Date(`${d}T${tm}:00`);
       if (isNaN(due)) { m.className = "msg err"; m.textContent = "Check the date and time."; return; }
+      if (!dueOk(due, m)) return;
       const unit = +$("#hwu").value;
       t.disabled = true; m.className = "msg"; m.textContent = "Saving…";
       const reqs = HW.req(await HW.unitData(unit), secs).map((r) => r.key);
       const { error } = await sb.from("assignments").insert({ group_id: $("#hwg").value, unit, sections: secs, reqs, title: unitName(unit), due_at: due.toISOString(), allow_late: $("#hwlate").checked });
-      if (error) { t.disabled = false; m.className = "msg err"; m.textContent = error.message; return; }
+      if (error) { t.disabled = false; m.className = "msg err"; m.textContent = "Not saved. " + RGN.friendly(error); return; }
       await load(); render();
       const mm = $("#hwmsg"); if (mm) { mm.className = "msg"; mm.textContent = "Homework set ✓"; }
       return;
@@ -207,7 +232,7 @@
       if (!confirm("Delete this homework? Students' results stay saved, but the homework disappears from their list.")) return;
       const a = assignments.find((x) => x.id === t.dataset.hwdel);
       const { error } = await sb.from("assignments").delete().eq("id", t.dataset.hwdel);
-      if (error) { alert(error.message); return; }
+      if (error) { alert(RGN.friendly(error)); return; }
       if (a && a.files && a.files.length) await sb.storage.from("homework").remove(a.files.map((f) => f.path));
       await load(); render(); return;
     }
@@ -217,7 +242,7 @@
       t.disabled = true;
       const { error } = await sb.from("groups").insert({ name });
       t.disabled = false;
-      if (error) { m.className = "msg err"; m.textContent = /duplicate/i.test(error.message) ? "A group with this name already exists." : error.message; return; }
+      if (error) { m.className = "msg err"; m.textContent = /duplicate/i.test(error.message) ? "A group with this name already exists." : RGN.friendly(error); return; }
       await refreshKeep();
     }
     if (t.matches("[data-add]")) {
@@ -229,21 +254,21 @@
       try {
         const r = await RGN.teacherAction({ action: "create_students", group_id: gid, names });
         await refreshKeep(gid, (c) => showCreated(c, gname, r.created));
-      } catch (err) { t.disabled = false; m.className = "msg err"; m.textContent = err.message; }
+      } catch (err) { t.disabled = false; m.className = "msg err"; m.textContent = RGN.friendly(err); }
     }
     if (t.matches("[data-reset]")) {
       const card = t.closest("[data-g]"), gname = groups.find((g) => g.id === card.dataset.g).name;
       if (!confirm("Create a new password for this student? The old one will stop working.")) return;
       t.disabled = true;
       try { const r = await RGN.teacherAction({ action: "reset_password", student_id: t.dataset.reset }); showCreated(card, gname, [r]); }
-      catch (err) { alert(err.message); }
+      catch (err) { alert(RGN.friendly(err)); }
       t.disabled = false;
     }
     if (t.matches("[data-del]")) {
       if (!confirm(`Remove ${t.dataset.name}? Their account and all their results will be deleted. This cannot be undone.`)) return;
       t.disabled = true;
       try { await RGN.teacherAction({ action: "delete_student", student_id: t.dataset.del }); await refreshKeep(); }
-      catch (err) { alert(err.message); t.disabled = false; }
+      catch (err) { alert(RGN.friendly(err)); t.disabled = false; }
     }
   });
 
@@ -260,6 +285,6 @@
       return;
     }
     try { await load(); render(); }
-    catch (err) { main.innerHTML = `<div class="gate"><p class="msg err">Could not load: ${esc(err.message)}</p></div>`; }
+    catch (err) { main.innerHTML = `<div class="gate"><p class="msg err">Could not load. ${esc(RGN.friendly(err))}</p></div>`; }
   })();
 })();

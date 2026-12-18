@@ -73,7 +73,7 @@
   (async () => {
     if (!window.RGN) { box.innerHTML = `<div class="loading">Could not load. Check your internet connection.</div>`; return; }
     who = await RGN.requireLogin();
-    try { U = await fetch(`data/units/unit${PAD}.json`).then((r) => { if (!r.ok) throw 0; return r.json(); }); }
+    try { U = await fetch(`data/units/unit${PAD}.json?v=${window.RGN_DV || ""}`).then((r) => { if (!r.ok) throw 0; return r.json(); }); }
     catch (e) { box.innerHTML = `<div class="loading">Unit ${UNO} is not available yet. <a href="./">Back</a></div>`; return; }
     if (U.colors && U.colors.acc && window.RGNTheme) window.RGNTheme.unitColors({ acc: U.colors.acc });
     document.title = `Flashcards · Unit ${U.no} · ${U.topic}`;

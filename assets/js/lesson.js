@@ -443,7 +443,7 @@
     start();
   })();
   function start() {
-  fetch(`data/units/unit${PAD}.json`).then((r) => r.json()).then((d) => {
+  fetch(`data/units/unit${PAD}.json?v=${window.RGN_DV || ""}`).then((r) => r.json()).then((d) => {
     U = d;
     const c = U.colors || {};
     if (window.RGNTheme) window.RGNTheme.unitColors(c, "1A");
