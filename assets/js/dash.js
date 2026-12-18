@@ -146,10 +146,10 @@
     if (error) { box.innerHTML = `<p class="msg err">Could not load the rank: ${esc(error.message)}</p>`; return; }
     const medal = (r) => (r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : r);
     box.innerHTML = !data || !data.length || !data[0].total ? `<p class="msg">The rank starts when you set the first homework.</p>` :
-      `<div class="gcard"><table class="rank"><tr><th></th><th>Student</th><th>Homework done</th><th></th><th>Average score</th></tr>
-        ${data.map((r) => `<tr><td class="r">${medal(r.rank)}</td><td><b>${esc(r.name)}</b></td><td class="barw"><div class="rb"><i style="width:${r.pct}%"></i></div></td>
-          <td class="p">${r.pct}% <span class="msg">(${r.done}/${r.total})</span></td><td>${r.avg_score}%</td></tr>`).join("")}</table>
-        <p class="msg" style="margin:10px 0 0">Ranked by the share of homework completed, then by the average first-attempt score. Students see the same order (without the numbers in brackets).</p></div>`;
+      `<div class="gcard"><table class="rank"><tr><th></th><th>Student</th><th>Points</th><th></th><th>Homework done</th><th>Average score</th></tr>
+        ${data.map((r) => `<tr><td class="r">${medal(r.rank)}</td><td><b>${esc(r.name)}</b></td><td class="barw"><div class="rb"><i style="width:${r.points}%"></i></div></td>
+          <td class="p">${r.points}</td><td>${r.pct}% <span class="msg">(${r.done}/${r.total})</span></td><td>${r.avg_score}%</td></tr>`).join("")}</table>
+        <p class="msg" style="margin:10px 0 0">Points = share of homework done × average first-attempt score, so missing work counts as zero. Ties go to more homework done, then the higher average. Students see their points and rank, not the other two columns.</p></div>`;
   }
 
   /* ---------- homework grid ---------- */

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=30"></script>
+<script src="assets/js/theme.js?v=31"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=30">
+<link rel="stylesheet" href="assets/css/app.css?v=31">
 <style>
   .ugrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:8px 0 30px}
   .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:var(--card);box-shadow:var(--shadow)}
@@ -29,7 +29,7 @@
   .rank .barw{width:40%}
   .rank .rb{height:8px;background:var(--line);border-radius:8px;overflow:hidden}
   .rank .rb i{display:block;height:100%;background:var(--ok)}
-  .rank td.p{width:60px;text-align:right;font-weight:800}
+  .rank td.p{width:74px;text-align:right;font-weight:800;white-space:nowrap}.rank td.p small{font-weight:600;color:var(--muted)}
   .ulinks{display:flex;gap:8px;margin-top:4px;font-size:12.5px}
   .ulinks a{color:var(--sec);font-weight:700}
   @media (min-width:900px){ .two-col{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start} .two-col .panel{margin:16px 0 0} }
@@ -38,11 +38,11 @@
 <body>
 <header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
 <main class="wrap" id="home"><div class="loading">Loading…</div></main>
-<script src="assets/js/config.js?v=30"></script>
+<script src="assets/js/config.js?v=31"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=30"></script>
-<script src="assets/js/hw.js?v=30"></script>
-<script src="assets/js/menu.js?v=30"></script>
+<script src="assets/js/auth.js?v=31"></script>
+<script src="assets/js/hw.js?v=31"></script>
+<script src="assets/js/menu.js?v=31"></script>
 <script>
 (async function () {
   const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -113,7 +113,8 @@
   document.getElementById("rank").innerHTML = re ? `<p class="msg err">Could not load the class rank.</p>` :
     !rk || !rk.length || !rk[0].total ? `<p class="msg">The rank starts when your teacher sets the first homework.</p>` :
     `<table class="rank">${rk.map((r) => `<tr class="${r.is_me ? "me" : ""}"><td class="r">${medal(r.rank)}</td><td>${esc(r.name)}${r.is_me ? " (you)" : ""}</td>
-      <td class="barw"><div class="rb"><i style="width:${r.pct}%"></i></div></td><td class="p">${r.pct}%</td></tr>`).join("")}</table>`;
+      <td class="barw"><div class="rb"><i style="width:${r.points}%"></i></div></td><td class="p">${r.points} <small>pts</small></td></tr>`).join("")}</table>
+    <p class="msg" style="margin:10px 0 0">Points = homework done × your average score. Finish your homework <b>and</b> do it carefully to climb.</p>`;
 })();
 </script>
 </body>
