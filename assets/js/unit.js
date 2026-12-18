@@ -15,7 +15,7 @@
   // what the teacher has actually received (students); on the teacher's own account, what was checked here
   const sentSet = () => (HWA ? HWDONE : SENT);
   const isDone = (id) => (isStudent() ? sentSet().has(id) : !!S.first[id]);
-  const openBtn = () => (isStudent() ? "Send answers &amp; show model answers" : "Show model answers");
+  const openBtn = () => "Check answers";   // open answers (1E, 6A, 8B) are checked on the server too
   /* Students see only Part 2 (homework) sections, plus any classwork section their teacher set as homework.
      Classwork is done on the paper worksheet. ALLOWED = null means the full unit (teacher). */
   const STUDENTS_SEE_HOMEWORK_ONLY = true;
@@ -136,7 +136,7 @@
     return `<div class="ex" id="ex-${ex.id}" data-ex="${ex.id}">
       <div class="exh"><span class="code">${ex.id}</span><h3>${ex.title}</h3></div>
       ${ex.instr ? `<p class="instr">${ex.instr}</p>` : ""}${body}
-      <div class="actions"><button class="btn" data-act="check">${btn}</button><span class="score" hidden></span><span class="msg"></span><span class="unsent-note" hidden>⚠ Not sent to your teacher yet. Press <b>${ex.kind === "open" ? "Send answers" : "Check answers"}</b>.</span></div></div>`;
+      <div class="actions"><button class="btn" data-act="check">${btn}</button><span class="score" hidden></span><span class="msg"></span><span class="unsent-note" hidden>⚠ Not sent to your teacher yet. Press <b>Check answers</b>.</span></div></div>`;
   }
 
   function collect(el) {
@@ -206,6 +206,15 @@
       const li = $(`.it[data-item="${k}"]`, el);
       const slot = li ? $(".slot", li) : null;
       const why = r.note ? `<span class="why">${r.note}</span>` : "";
+      if (r.open && li) {
+        // open answer, checked on the server: right or wrong, with the reason and the model
+        li.classList.toggle("ok", !!r.ok); li.classList.toggle("bad", !r.ok);
+        const word = exId === "6A";
+        if (slot) slot.innerHTML = r.ok
+          ? `<div class="fb ok">✓ Correct${word ? "" : `<span class="mdl">Model: ${r.show}</span>`}</div>`
+          : `<div class="fb bad">✗ ${r.why ? esc(r.why) + " " : "Not quite. "}${word ? "Answer" : "Model"}: <b>${r.show}</b>${why}</div>`;
+        return;
+      }
       if (r.ok === null || r.ok === undefined) {
         // model answer, self-marked
         if (slot) {
@@ -248,7 +257,7 @@
   async function runCheck(el, ex) {
     const btn = $("[data-act=check]", el), msg = $(".msg", el);
     const responses = collect(el);
-    if (ex.kind !== "open") {
+    {
       const need = new Set($$("[data-i]", el).map((x) => x.dataset.i));
       const done = Object.keys(responses).filter((k) => String(responses[k]).trim()).length;
       if (done < need.size && !btn.dataset.warned) {
@@ -266,7 +275,7 @@
       save();
       showResult(el, ex.id, res, ex.kind);
       el.classList.add("locked");
-      btn.disabled = false; btn.textContent = ex.kind === "open" ? "Hide model answers" : "Try again";
+      btn.disabled = false; btn.textContent = "Try again";
       btn.dataset.act = "retry";
       updateProgress(); paintUnsent();
     } catch (e) {
@@ -306,7 +315,7 @@
       showResult(el, ex.id, S.res[ex.id], ex.kind);
       el.classList.add("locked");
       const btn = $("[data-act]", el);
-      btn.dataset.act = "retry"; btn.textContent = ex.kind === "open" ? "Hide model answers" : "Try again";
+      btn.dataset.act = "retry"; btn.textContent = "Try again";
     }
   }
 
@@ -853,6 +862,96 @@
     updateProgress(); paintUnsent();
   }
 
+  /* ---------- word pop-ups: definition, example and pronunciation for marked words and chunks ---------- */
+  let LEX = null;
+  const IRR = { fell: "fall", fallen: "fall", took: "take", taken: "take", got: "get", gotten: "get", kept: "keep", went: "go", gone: "go", made: "make", gave: "give", given: "give",
+    brought: "bring", taught: "teach", left: "leave", held: "hold", ran: "run", came: "come", paid: "pay", lost: "lose", met: "meet", stood: "stand", spent: "spend", caught: "catch",
+    was: "be", were: "be", is: "be", are: "be", been: "be", has: "have", had: "have", did: "do", does: "do", done: "do", led: "lead", meant: "mean", sought: "seek",
+    my: "~p", your: "~p", his: "~p", her: "~p", its: "~p", our: "~p", their: "~p", someone: "~x", something: "~x", one: "~x" };
+  function stem(w) {
+    let x = IRR[w] || w;
+    if (x.startsWith("~")) return x;
+    if (!IRR[w] && x.length > 3 && !/ss$/.test(x)) {
+      if (/ied$|ies$/.test(x)) x = x.slice(0, -3) + "y";
+      else if (/ing$/.test(x) && x.length > 5) x = x.slice(0, -3);
+      else if (/ed$/.test(x) && x.length > 4) x = x.slice(0, -2);
+      else if (/es$/.test(x) && x.length > 4) x = x.slice(0, -2);
+      else if (/s$/.test(x)) x = x.slice(0, -1);
+    }
+    return x.replace(/(.)e$/, "$1").replace(/([bcdfgklmnprtvz])\1$/, "$1");
+  }
+  const toks = (t) => (String(t || "").replace(/<[^>]+>/g, "").toLowerCase().replace(/[’']/g, "").match(/[a-z0-9]+/g) || []).map(stem);
+  function lexicon() {
+    if (LEX) return LEX;
+    const v = [], c = [];
+    U.sections.forEach((s) => {
+      (s.vocab || []).forEach((g) => g.items.forEach((it) => v.push(Object.assign({ pos: g.group }, it, { t: toks(it.w) }))));
+      (s.chunks || []).forEach((g) => g.items.forEach((it) => c.push(Object.assign({}, it, { t: toks(it.c).filter((x) => x !== "~x") }))));
+    });
+    return (LEX = { v, c });
+  }
+  function lookup(el) {
+    const L = lexicon(), t = toks(el.textContent), key = t.join(" ");
+    if (!t.length) return null;
+    const pref = (a, b) => a.length >= 4 && b.length >= 4 && (a.startsWith(b.slice(0, Math.max(4, b.length - 3))) || b.startsWith(a.slice(0, Math.max(4, a.length - 3))));
+    const vocab = () => L.v.find((x) => x.t.join(" ") === key) || (t.length === 1 ? L.v.find((x) => x.t.length === 1 && pref(x.t[0], t[0])) : null);
+    const chunk = () => {
+      let best = null, bs = 0;
+      L.c.forEach((x) => {
+        const hit = t.filter((w) => x.t.includes(w)).length, sc = hit / Math.max(t.length, 1) + hit / Math.max(x.t.length, 1) * 0.5;
+        if (hit / t.length >= 0.6 && sc > bs) { best = x; bs = sc; }
+      });
+      return best;
+    };
+    const v = el.matches("u.c") ? null : vocab(), c = v ? null : chunk();
+    if (v) return { kind: "v", x: v };
+    if (c) return { kind: "c", x: c };
+    const v2 = vocab(); return v2 ? { kind: "v", x: v2 } : null;
+  }
+  const POS = { Nouns: "noun", Verbs: "verb", Adjectives: "adjective", Adverbs: "adverb" };
+  function lexHtml(r) {
+    const x = r.x;
+    if (r.kind === "v") return `<div class="lx-h"><b>${esc(x.w)}</b>${x.ipa ? `<span class="lx-ipa">${esc(x.ipa)}</span>` : ""}<button type="button" class="lx-say" data-lxsay="${esc(x.w)}" aria-label="Listen">🔊</button></div>
+      ${POS[x.pos] || x.pos ? `<div class="lx-pos">${esc(POS[x.pos] || x.pos)}</div>` : ""}<div class="lx-d">${x.d || ""}</div>${x.e ? `<div class="lx-e">${x.e}</div>` : ""}${x.c ? `<div class="lx-c"><span>Collocation</span> ${x.c}</div>` : ""}`;
+    return `<div class="lx-h"><b>${esc(String(x.c).replace(/<[^>]+>/g, ""))}</b><button type="button" class="lx-say" data-lxsay="${esc(String(x.c).replace(/<[^>]+>/g, "").replace(/…/g, ""))}" aria-label="Listen">🔊</button></div>
+      <div class="lx-pos">chunk</div><div class="lx-d">${x.m || ""}</div>${x.e ? `<div class="lx-e">${x.e}</div>` : ""}`;
+  }
+  window.__lexLookup = (el) => { const r = lookup(el); return r ? (r.kind === "v" ? r.x.w : r.x.c) : null; };
+  let lxEl = null, lxFor = null, lxHideT = null, lxShowT = null;
+  function lxPop() { if (!lxEl) { lxEl = document.createElement("div"); lxEl.className = "lexpop"; lxEl.hidden = true; document.body.appendChild(lxEl);
+      lxEl.addEventListener("mouseenter", () => clearTimeout(lxHideT)); lxEl.addEventListener("mouseleave", () => lxHideSoon()); } return lxEl; }
+  function lxShow(el) {
+    const r = lookup(el); if (!r) return;
+    const pop = lxPop(); clearTimeout(lxHideT);
+    pop.innerHTML = lexHtml(r); pop.hidden = false; lxFor = el;
+    const b = el.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, b.left + b.width / 2 - w / 2)) + "px";
+    pop.style.top = (b.bottom + h + 12 < window.innerHeight ? b.bottom + 8 : Math.max(8, b.top - h - 8)) + "px";
+  }
+  function lxHide() { if (lxEl) lxEl.hidden = true; lxFor = null; }
+  function lxHideSoon() { clearTimeout(lxHideT); lxHideT = setTimeout(lxHide, 250); }
+  const LXSEL = "main b.v:not(.legend b, .key b), main u.c:not(.legend u, .key u)";
+  const canHover = window.matchMedia && matchMedia("(hover: hover)").matches;
+  document.addEventListener("mouseover", (e) => {
+    if (!canHover || !U) return;
+    const m = e.target.closest && e.target.closest(LXSEL);
+    if (m) { clearTimeout(lxHideT); if (lxFor !== m) { clearTimeout(lxShowT); lxShowT = setTimeout(() => lxShow(m), 120); } }
+  });
+  document.addEventListener("mouseout", (e) => {
+    if (!canHover) return;
+    const m = e.target.closest && e.target.closest(LXSEL);
+    if (m && !(e.relatedTarget && (m.contains(e.relatedTarget) || (lxEl && lxEl.contains(e.relatedTarget))))) { clearTimeout(lxShowT); lxHideSoon(); }
+  });
+  document.addEventListener("click", (e) => {
+    const say = e.target.closest && e.target.closest("[data-lxsay]");
+    if (say) { speak(say.dataset.lxsay); return; }
+    const m = e.target.closest && e.target.closest(LXSEL);
+    if (m && U) { if (lxFor === m && !canHover) lxHide(); else lxShow(m); return; }
+    if (lxEl && !lxEl.hidden && !lxEl.contains(e.target)) lxHide();
+  });
+  window.addEventListener("scroll", () => { if (lxEl && !lxEl.hidden) lxHide(); }, true);
+  window.addEventListener("hashchange", lxHide);
+
   /* ---------- answers typed but not sent to the teacher ---------- */
   const hasAns = (id) => Object.values(S.ans[id] || {}).some((v) => String(v || "").trim());
   function unsentEx(id) { return isStudent() && ((S.unsent && S.unsent[id]) || (!sentSet().has(id) && hasAns(id) && !S.res[id])); }
@@ -873,7 +972,7 @@
     const bar = $("#unsentbar"); if (!bar) return;
     const list = allUnsent();
     bar.innerHTML = list.length ? `<div class="unsentbar"><b>⚠ Not sent to your teacher yet:</b> ${list.map((x) => `<a href="#s=${x.sec.id}">${esc(x.label)} · ${esc(x.sec.title)}</a>`).join(" ")}
-      <div class="msg">Typing only saves on this device. Open it and press <b>Check answers</b> (or <b>Send answers</b>, or <b>Submit to teacher</b> for writing).</div></div>` : "";
+      <div class="msg">Typing only saves on this device. Open it and press <b>Check answers</b> (or <b>Submit to teacher</b> for writing).</div></div>` : "";
   }
   window.addEventListener("beforeunload", (e) => { if (U && allUnsent().length) { e.preventDefault(); e.returnValue = ""; } });
 
