@@ -222,7 +222,8 @@
     const overdue = D.S.filter((s) => D.A.some((a) => cell(s.user_id, a).st.code === "overdue"));
     if (overdue.length) todo.push({ ic: "bad", n: overdue.length, t: `${overdue.length} student${overdue.length === 1 ? " has" : "s have"} overdue homework`, s: overdue.map((s) => first(s.display_name)).join(", "), b: `<a class="t2-btn" href="#students">See students</a>` });
     const quiet = D.S.map((s) => ({ s, at: lastActive(s.user_id) })).filter((x) => !x.at || new Date(x.at).getTime() < wk).sort((x, y) => (x.at || "") < (y.at || "") ? -1 : 1);
-    view.innerHTML = head(`${hi}${SET.name ? ", " + esc(SET.name) : ""}`, esc(date), "", true) + `
+    const grpSel = `<label class="t2-grpsel"><span>Group</span><select data-group aria-label="Group">${groups.map((x) => `<option value="${x.id}"${x.id === gid ? " selected" : ""}>${esc(x.name)} · ${students.filter((y) => y.group_id === x.id && y.active).length} students</option>`).join("")}</select></label>`;
+    view.innerHTML = head(`${hi}${SET.name ? ", " + esc(SET.name) : ""}`, esc(date), grpSel, true) + `
       <div class="t2-tiles">
         <a class="t2-card t2-tile acc" href="#marking"><span>Essays to mark</span><b>${mk.length}</b><small>${mk.length ? "Oldest sent " + ago(mk[0].submitted_at) : "All marked"}</small></a>
         <a class="t2-card t2-tile acc" href="#reports"><span>Open reports</span><b>${rp.length}</b><small>${rp.length ? "Newest " + ago(rp[0].created_at) : "Nothing open"}</small></a>
