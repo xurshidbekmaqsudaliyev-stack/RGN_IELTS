@@ -453,3 +453,4 @@ main b.v:not(.legend b,.key b):hover,main u.c:not(.legend u,.key u):hover{backgr
 
 .flagbtn{margin-left:auto;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:6px 4px}
 .flagbtn:hover{color:var(--bad)}
+select.msel option.used{color:var(--muted)}

@@ -132,7 +132,7 @@
         body = `<ol class="items">${ex.items.map((it) => `
           <li class="it" data-item="${it.n}"><span class="n">${it.n}</span><div class="body">
             <div class="p">${it.p}</div>
-            <select data-i="${it.n}"><option value="">Choose…</option>${ex.options.map((o) => `<option value="${esc(o.v)}"${A[it.n] === o.v ? " selected" : ""}>${o.t}</option>`).join("")}</select>
+            <select data-i="${it.n}"${ex.options.length === ex.items.length ? ' class="msel"' : ""}><option value="">Choose…</option>${ex.options.map((o) => `<option value="${esc(o.v)}"${A[it.n] === o.v ? " selected" : ""}>${o.t}</option>`).join("")}</select>
             <div class="slot"></div></div></li>`).join("")}</ol>`;
         break;
       case "gaptext":
@@ -225,10 +225,43 @@
   function fit(g) { if (g.tagName === "INPUT") g.style.width = Math.min(Math.max(7.5, g.value.length * 0.62 + 2), 22) + "em"; }
 
   function markUsed(el) {
+    matchUsed(el);
     $$("input.gap", el).forEach(fit);
     const vals = $$(".gap", el).map((g) => g.value.trim().toLowerCase()).filter(Boolean);
     $$(".box button", el).forEach((b) => b.classList.toggle("used", vals.includes(b.dataset.w.toLowerCase())));
   }
+  /* One-to-one matching (each option fits exactly one question): an option already chosen for another
+     question is greyed out, marked "(used in 7)" and moved to the end of the list. Picking it anyway
+     moves it here and empties the other question, so one option is never chosen twice. */
+  function matchUsed(el) {
+    const sels = $$("select.msel", el);
+    if (!sels.length) return;
+    const owner = {};
+    sels.forEach((s) => { if (s.value) owner[s.value] = s.dataset.i; });
+    sels.forEach((s) => {
+      const opts = [...s.options].slice(1);
+      opts.forEach((o, i) => {
+        if (!o.dataset.t) { o.dataset.t = o.textContent; o.dataset.o = i; }
+        const by = owner[o.value], used = !!by && by !== s.dataset.i;
+        o.textContent = used ? `${o.dataset.t}  (used in ${by})` : o.dataset.t;
+        o.classList.toggle("used", used);
+      });
+      opts.sort((a, b) => (a.classList.contains("used") - b.classList.contains("used")) || (a.dataset.o - b.dataset.o))
+          .forEach((o) => s.appendChild(o));
+    });
+  }
+  document.addEventListener("change", (e) => {
+    const s = e.target;
+    if (!s.matches || !s.matches("select.msel") || !s.value || e.rgnMove) return;
+    const box = s.closest("[data-ex]"); if (!box) return;
+    $$("select.msel", box).forEach((o) => {
+      if (o !== s && o.value === s.value) {
+        o.value = "";
+        const ev = new Event("change", { bubbles: true }); ev.rgnMove = true; o.dispatchEvent(ev);
+      }
+    });
+    matchUsed(box);
+  }, true);
   function clearMark(x) {
     const li = x.closest(".it"); if (li) li.classList.remove("ok", "bad");
     x.classList.remove("ok", "bad");
