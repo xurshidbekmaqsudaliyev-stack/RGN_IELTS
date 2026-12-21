@@ -46,7 +46,7 @@ h3.t2-h{margin:0 0 10px;font-size:16px;font-weight:800}
   .t2-top .ttl{flex:1;min-width:0}.t2-top .ttl small{display:block;font-size:12px;font-weight:600;color:var(--muted)}.t2-top .ttl b{display:block;font-size:19px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .t2-ib{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center;color:var(--ink2);text-decoration:none}
   .t2-ib.pri{background:var(--acc-fill);border-color:var(--acc-fill);color:#fff}
-  .t2-tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(8px + env(safe-area-inset-bottom))}
+  .t2-tabbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(8px + env(safe-area-inset-bottom))}
   .t2-tabbar a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;font-size:11.5px;font-weight:600;color:var(--muted);text-decoration:none}
   .t2-tabbar a.on{color:var(--t2-acc-ink);font-weight:800}
   .t2-tabbar .t2-badge{position:absolute;top:0;left:55%;min-width:18px;height:18px;font-size:11px;padding:0 5px}
@@ -227,9 +227,63 @@ html[data-theme="dark"] .t2-bands button.on{color:#0F2223}
 @media (max-width:899px){.t2-toast{bottom:100px}}
 .t2-note{background:var(--sec-soft);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.5}
 
+/* groups */
+.t2-gwrap{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+.t2-glist{flex:1 1 240px;max-width:290px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.t2-gmain{flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.t2-gitem{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);text-decoration:none;color:inherit}
+.t2-gitem.on{border:2px solid var(--acc);padding:11px 13px}
+.t2-gitem>i{flex:none;width:12px;height:12px;border-radius:4px}
+.t2-gitem b{display:block;font-size:14.5px}.t2-gitem span span,.t2-gitem a span{display:block;font-size:12.5px;color:var(--muted)}
+.t2-gitem.arch{background:transparent;border:1px dashed var(--line2)}.t2-gitem.arch.on{border:2px dashed var(--acc)}
+.t2-gitem.arch b{color:var(--ink2);font-size:14px}
+.t2-gcol{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.t2-days{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+.t2-days button{min-width:52px;min-height:42px;border-radius:10px;font:inherit;font-weight:700;font-size:13.5px;background:var(--card);color:var(--ink2);border:1px solid var(--line2);cursor:pointer}
+.t2-days button[aria-pressed="true"]{background:var(--sec);color:#fff;border-color:var(--sec)}
+html[data-theme="dark"] .t2-days button[aria-pressed="true"]{color:#10161F}
+.t2-grow .t2-gname{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:14px;text-decoration:none;color:var(--ink)}
+.t2-grow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.t2-grow .t2-av{width:32px;height:32px;font-size:12px}
+.t2-move{position:relative;flex:none}
+.t2-move>summary{list-style:none;min-height:38px;gap:6px}.t2-move>summary::-webkit-details-marker{display:none}
+.t2-move .menu{position:absolute;right:0;top:44px;z-index:20;min-width:210px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:6px;display:flex;flex-direction:column;gap:2px}
+.t2-move .lab{padding:6px 10px 4px;font-size:12px;font-weight:700;color:var(--muted)}
+.t2-move button{min-height:44px;padding:0 10px;border:0;border-radius:8px;background:transparent;display:flex;align-items:center;gap:10px;font:inherit;font-weight:600;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
+.t2-move button:hover,.t2-move button:focus-visible{background:var(--t2-soft)}
+.t2-move .cur,.t2-move .none{min-height:40px;padding:0 10px;display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.t2-move .none{padding:8px 10px;line-height:1.4}
+.t2-move i{flex:none;width:10px;height:10px;border-radius:3px}
+.t2-tool{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.t2-tool>span{flex:1 1 100%;font-size:14px;font-weight:600}
+.t2-inl{display:flex;align-items:center;gap:10px;font-weight:700;font-size:13.5px}
+#cmp{margin-bottom:18px}
+.t2-gcol .t2-row .tx{flex-basis:170px}
+.t2-note.bad{background:var(--bad-soft);color:var(--bad-ink)}
+.t2-ann{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.t2-ann.imp{border-left:4px solid var(--bad)}
+.t2-ann .body{font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.t2-reps{display:none}
+@media (max-width:899px){
+  .t2-glist{max-width:none;flex-basis:100%}
+  .t2-move .menu{right:0;min-width:200px}
+}
+
 @media print{
+  .t2-reps{display:block}
+  .t2-rep{page-break-after:always;break-after:page;font:12pt/1.45 Inter,system-ui,sans-serif;color:#000;padding:8mm 4mm}
+  .t2-rep .rh{display:flex;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:6px;font-size:10.5pt}
+  .t2-rep h1{font-size:22pt;margin:14px 0 10px}
+  .t2-rep h2{font-size:13pt;margin:16px 0 6px}
+  .t2-rep .rs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+  .t2-rep .rs div{border:1px solid #999;border-radius:6px;padding:6px 8px}.t2-rep .rs span{display:block;font-size:9.5pt;color:#333}.t2-rep .rs b{font-size:16pt}
+  .t2-rep table{width:100%;border-collapse:collapse;font-size:10.5pt}.t2-rep th,.t2-rep td{border-bottom:1px solid #bbb;padding:4px 6px;text-align:left}
+  .t2-rep .lines{height:90px;background:repeating-linear-gradient(#fff 0 27px,#999 27px 28px)}
+  .t2-rep .sig{text-align:right;margin-top:8px;font-weight:700}
   body *{visibility:hidden}
   #print,#print *{visibility:visible}
   #print{position:absolute;left:0;top:0;width:100%}
   .t2-slips{grid-template-columns:repeat(2,1fr)}
+  body.t2-printrep{background:#fff !important}
+  body.t2-printrep>*:not(#print){display:none !important}
+  body.t2-printrep #print{position:static}
 }

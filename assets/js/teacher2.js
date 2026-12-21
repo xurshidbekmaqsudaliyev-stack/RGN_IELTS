@@ -31,6 +31,7 @@
     chev: "M9 6l6 6-6 6",
     trophy: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4",
     old: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
+    groups: "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5",
   };
   const svg = (k, s) => `<svg width="${s || 20}" height="${s || 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
   const two = (n) => String(n).padStart(2, "0");
@@ -77,7 +78,7 @@
   applySize();
 
   /* ---------- data ---------- */
-  let groups = [], students = [], assignments = [], units = [], live = [], reports = [], D = null, gid = null, rankData = null, rankFor = null;
+  let groups = [], students = [], assignments = [], units = [], live = [], reports = [], D = null, gid = null, rankData = null, rankFor = null, cmpData = null;
   async function fetchAll(make) {
     const out = [];
     for (let from = 0; ; from += 1000) {
@@ -89,7 +90,7 @@
   }
   async function loadBase() {
     const [g, s, a, idx] = await Promise.all([
-      sb.from("groups").select("id, name, created_at").order("created_at"),
+      sb.from("groups").select("*").order("created_at"),
       sb.from("students").select("user_id, display_name, username, group_id, active, created_at").order("display_name"),
       sb.from("assignments").select("*").order("due_at", { ascending: false }),
       fetch(`data/units/index.json?v=${window.RGN_DV || ""}`).then((r) => r.json()),
@@ -102,8 +103,8 @@
       const reqs = HW.req(await HW.unitData(x.unit), x.sections).map((r) => r.key);
       await sb.from("assignments").update({ reqs }).eq("id", x.id); x.reqs = reqs;
     }
-    const saved = LS.get("group", null);
-    gid = groups.some((x) => x.id === gid) ? gid : groups.some((x) => x.id === saved) ? saved : groups[0] ? groups[0].id : null;
+    const saved = LS.get("group", null), act = activeGroups();
+    gid = groups.some((x) => x.id === gid) ? gid : groups.some((x) => x.id === saved) ? saved : act[0] ? act[0].id : groups[0] ? groups[0].id : null;
   }
   async function loadReports() {
     const { data, error } = await sb.from("reports").select("*").order("created_at", { ascending: false }).limit(300);
@@ -127,13 +128,34 @@
     rankFor = gid; rankData = error ? [] : data || [];
     return rankData;
   }
-  async function loadAll() { await loadBase(); await Promise.all([loadReports(), gid ? loadGroup() : Promise.resolve()]); rankData = null; }
+  async function loadAll() { await loadBase(); await Promise.all([loadReports(), gid ? loadGroup() : Promise.resolve()]); rankData = null; cmpData = null; }
+
+  /* ---------- groups: archive, schedule, settings ---------- */
+  const activeGroups = () => groups.filter((g) => !g.archived_at);
+  const GC = ["#C35037", "#2E6F73", "#8A5A00", "#5B4B8A", "#1D5B8F", "#1E7F4F", "#7D2E1F", "#3C4352"];
+  const gColor = (id) => GC[Math.max(0, groups.findIndex((g) => g.id === id)) % GC.length];
+  const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const gset = (g) => Object.assign({ late: SET.late !== false, time: SET.time || "23:59", rank: true }, (g && g.settings) || {});
+  function nextLesson(g, from) {
+    from = from || new Date();
+    if (!g || !g.days || !g.days.length || !g.lesson_time) return null;
+    const [h, m] = String(g.lesson_time).split(":").map(Number);
+    for (let i = 0; i < 9; i++) {
+      const d = new Date(from); d.setDate(d.getDate() + i); d.setHours(h, m || 0, 0, 0);
+      if (g.days.includes(((d.getDay() + 6) % 7) + 1) && d > from) return d;
+    }
+    return null;
+  }
+  const lessonStr = (d) => `${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}, ${two(d.getHours())}:${two(d.getMinutes())}`;
+  const schedStr = (g) => g && g.days && g.days.length ? `${g.days.slice().sort().map((n) => DAYS[n - 1]).join(", ")}${g.lesson_time ? " " + String(g.lesson_time).slice(0, 5) : ""}` : "";
+  const groupOpts = (sel, withCount) => { const list = activeGroups(); const cur = groups.find((g) => g.id === sel && g.archived_at); return (cur ? [cur] : []).concat(list).map((x) => `<option value="${x.id}"${x.id === sel ? " selected" : ""}>${esc(x.name)}${x.archived_at ? " · archived" : ""}${withCount ? ` · ${students.filter((y) => y.group_id === x.id && y.active).length} students` : ""}</option>`).join(""); };
 
   /* one student's state for one homework (same rules as the old dashboard) */
-  function cell(sid, a) {
-    const reqs = D.reqs[a.id] || [];
-    const mine = D.att.filter((x) => x.student_id === sid && x.assignment_id === a.id).sort((p, q) => (p.created_at < q.created_at ? -1 : 1));
-    const ws = D.wr.filter((x) => x.student_id === sid && x.assignment_id === a.id);
+  function cell(sid, a, X) {
+    X = X || D;
+    const reqs = X.reqs[a.id] || [];
+    const mine = X.att.filter((x) => x.student_id === sid && x.assignment_id === a.id).sort((p, q) => (p.created_at < q.created_at ? -1 : 1));
+    const ws = X.wr.filter((x) => x.student_id === sid && x.assignment_id === a.id);
     const done = new Set(); let last = null;
     mine.forEach((x) => { done.add(x.ex); if (!last || x.created_at > last) last = x.created_at; });
     ws.filter((w) => w.submitted_at).forEach((w) => { done.add("w:" + w.task); if (!last || w.submitted_at > last) last = w.submitted_at; });
@@ -162,12 +184,12 @@
   const studentName = (id) => (students.find((s) => s.user_id === id) || { display_name: "Removed student" }).display_name;
 
   /* ---------- frame: menu, bottom bar, routing ---------- */
-  const PAGES = [["today", "Today"], ["homework", "Homework"], ["students", "Students"], ["marking", "Marking"], ["reports", "Reports"]];
-  let R = { page: "today", id: null };
+  const PAGES = [["today", "Today"], ["homework", "Homework"], ["students", "Students"], ["groups", "Groups"], ["marking", "Marking"], ["reports", "Reports"]];
+  let R = { page: "today", id: null, sub: null };
   function parse() {
     const h = location.hash.replace(/^#\/?/, "");
-    const [page, id] = h.split("/");
-    R = { page: ["today", "homework", "past", "new", "students", "add", "marking", "marked", "reports", "settings"].includes(page) ? page : "today", id: id ? decodeURIComponent(id) : null };
+    const [page, id, sub] = h.split("/");
+    R = { page: ["today", "homework", "past", "new", "students", "add", "groups", "marking", "marked", "reports", "settings"].includes(page) ? page : "today", id: id ? decodeURIComponent(id) : null, sub: sub || null };
   }
   const go = (h) => { if (location.hash === h) render(); else location.hash = h; };
   const navOf = (p) => ({ past: "homework", new: "homework", add: "students", marked: "marking" }[p] || p);
@@ -180,7 +202,7 @@
     const link = (k, l) => `<a class="t2-nav${nav === k ? " on" : ""}" href="#${k}"${nav === k ? ' aria-current="page"' : ""}>${svg(k)}<span>${l}</span>${b[k] ? `<span class="t2-badge" aria-label="${b[k]} waiting">${b[k]}</span>` : ""}</a>`;
     $("#side").innerHTML = `<a class="t2-brand" href="#today"><span class="t2-logo">R</span><span><b>RGN_IELTS</b><small>Teacher area</small></span></a>
       <a class="t2-new" href="#new">${svg("plus", 16)}New homework</a>
-      ${groups.length > 1 ? `<label class="t2-grp"><span class="t2-lab">Group</span><select data-group>${groups.map((x) => `<option value="${x.id}"${x.id === gid ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>` : ""}
+      ${groups.length > 1 ? `<label class="t2-grp"><span class="t2-lab">Group</span><select data-group>${groupOpts(gid)}</select></label>` : ""}
       ${PAGES.map(([k, l]) => link(k, l)).join("")}
       <div class="t2-low">
         <a class="t2-nav${nav === "settings" ? " on" : ""}" href="#settings">${svg("settings")}<span>Settings</span></a>
@@ -188,7 +210,7 @@
         <a class="t2-nav" href="teacher.html">${svg("old")}<span>Old teacher page</span></a>
         <button class="t2-nav" data-logout style="border:0;background:none;width:100%;cursor:pointer">${svg("out")}<span>Log out</span></button>
       </div>`;
-    const ttl = { today: "Today", homework: "Homework", past: "Homework", new: "New homework", students: "Students", add: "Add students", marking: "Marking", marked: "Marking", reports: "Reports", settings: "Settings" }[R.page];
+    const ttl = { today: "Today", homework: "Homework", past: "Homework", new: "New homework", students: "Students", add: "Add students", groups: "Groups", marking: "Marking", marked: "Marking", reports: "Reports", settings: "Settings" }[R.page];
     $("#top").innerHTML = `<div class="ttl"><small>${esc(g ? g.name : "RGN_IELTS")}</small><b>${ttl}</b></div>
       <a class="t2-ib" href="#settings" aria-label="Settings">${svg("settings")}</a><a class="t2-ib pri" href="#new" aria-label="New homework">${svg("plus")}</a>`;
     $("#tabbar").innerHTML = PAGES.map(([k, l]) => `<a href="#${k}" class="${nav === k ? "on" : ""}"${nav === k ? ' aria-current="page"' : ""}>${svg(k, 22)}${l}${b[k] ? `<span class="t2-badge">${b[k]}</span>` : ""}</a>`).join("");
@@ -196,8 +218,8 @@
   }
   function render() {
     parse(); frame();
-    if (!gid && !["settings", "add"].includes(R.page)) { view.innerHTML = noGroup(); return; }
-    const f = { today: pToday, homework: pHomework, past: pHomework, new: pNew, students: pStudents, add: pAdd, marking: pMarking, marked: pMarking, reports: pReports, settings: pSettings }[R.page];
+    if (!gid && !["settings", "add", "groups"].includes(R.page)) { view.innerHTML = noGroup(); return; }
+    const f = { today: pToday, homework: pHomework, past: pHomework, new: pNew, students: pStudents, add: pAdd, groups: pGroups, marking: pMarking, marked: pMarking, reports: pReports, settings: pSettings }[R.page];
     f();
     if (!R.keepScroll) window.scrollTo(0, 0);
   }
@@ -222,8 +244,9 @@
     const overdue = D.S.filter((s) => D.A.some((a) => cell(s.user_id, a).st.code === "overdue"));
     if (overdue.length) todo.push({ ic: "bad", n: overdue.length, t: `${overdue.length} student${overdue.length === 1 ? " has" : "s have"} overdue homework`, s: overdue.map((s) => first(s.display_name)).join(", "), b: `<a class="t2-btn" href="#students">See students</a>` });
     const quiet = D.S.map((s) => ({ s, at: lastActive(s.user_id) })).filter((x) => !x.at || new Date(x.at).getTime() < wk).sort((x, y) => (x.at || "") < (y.at || "") ? -1 : 1);
-    const grpSel = `<label class="t2-grpsel"><span>Group</span><select data-group aria-label="Group">${groups.map((x) => `<option value="${x.id}"${x.id === gid ? " selected" : ""}>${esc(x.name)} · ${students.filter((y) => y.group_id === x.id && y.active).length} students</option>`).join("")}</select></label>`;
-    view.innerHTML = head(`${hi}${SET.name ? ", " + esc(SET.name) : ""}`, esc(date), grpSel, true) + `
+    const grpSel = `<label class="t2-grpsel"><span>Group</span><select data-group aria-label="Group">${groupOpts(gid, true)}</select></label>`;
+    const nl = nextLesson(groups.find((x) => x.id === gid));
+    view.innerHTML = head(`${hi}${SET.name ? ", " + esc(SET.name) : ""}`, esc(date) + (nl ? ` · next lesson <b>${esc(lessonStr(nl))}</b>` : ""), grpSel, true) + `
       <div class="t2-tiles">
         <a class="t2-card t2-tile acc" href="#marking"><span>Essays to mark</span><b>${mk.length}</b><small>${mk.length ? "Oldest sent " + ago(mk[0].submitted_at) : "All marked"}</small></a>
         <a class="t2-card t2-tile acc" href="#reports"><span>Open reports</span><b>${rp.length}</b><small>${rp.length ? "Newest " + ago(rp[0].created_at) : "Nothing open"}</small></a>
@@ -421,11 +444,11 @@
 
   /* ---------- New homework: four steps, kept as a draft on this device ---------- */
   const NEWKEY = "newhw";
-  const blankNew = () => { const d = new Date(Date.now() + 3 * 864e5); return { step: 1, kind: "unit", gid, unit: live[0] ? live[0].no : 1, secs: HW.SECTIONS.filter((x) => x.def).map((x) => x.id), title: "", note: "", date: dayKey(d), time: SET.time || "23:59", late: SET.late !== false }; };
+  const blankNew = () => { const d = new Date(Date.now() + 3 * 864e5), gs = gset(groups.find((g) => g.id === gid)); return { step: 1, kind: "unit", gid, unit: live[0] ? live[0].no : 1, secs: HW.SECTIONS.filter((x) => x.def).map((x) => x.id), title: "", note: "", date: dayKey(d), time: gs.time || "23:59", late: gs.late !== false }; };
   let N = null, picked = [];
   function pNew() {
     if (!N) N = Object.assign(blankNew(), LS.get(NEWKEY, {}));
-    if (!groups.some((g) => g.id === N.gid)) N.gid = gid;
+    if (!activeGroups().some((g) => g.id === N.gid)) N.gid = activeGroups().some((g) => g.id === gid) ? gid : (activeGroups()[0] || {}).id;
     if (!live.some((u) => u.no === N.unit) && live[0]) N.unit = live[0].no;
     const steps = ["Type", N.kind === "unit" ? "Unit and sections" : "Title and files", "Deadline", "Check and set"];
     const stepsHtml = `<ol class="t2-steps" aria-label="Steps">${steps.map((l, i) => `<li><button data-step="${i + 1}" class="${N.step === i + 1 ? "on" : N.step > i + 1 ? "done" : ""}"${N.step === i + 1 ? ' aria-current="step"' : ""}><span class="n">${N.step > i + 1 ? "✓" : i + 1}</span><span class="l">${l}</span></button></li>`).join("")}</ol>`;
@@ -434,7 +457,7 @@
       body = `<h2 class="t2-h">What kind of homework?</h2><div class="t2-opts">
         <button class="t2-opt${N.kind === "unit" ? " on" : ""}" data-kind="unit" aria-pressed="${N.kind === "unit"}"><b>Unit homework</b><span>Sections from a unit of the course. Checked automatically; writing comes to you to mark.</span></button>
         <button class="t2-opt${N.kind === "extra" ? " on" : ""}" data-kind="extra" aria-pressed="${N.kind === "extra"}"><b>Uploaded files</b><span>Your own interactive listening and reading tests, audio, PDFs and documents.</span></button></div>
-        ${groups.length > 1 ? `<label class="t2-field" style="margin-top:16px;max-width:320px"><span class="t2-lab">Group</span><select data-n="gid">${groups.map((g) => `<option value="${g.id}"${g.id === N.gid ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}`;
+        ${activeGroups().length > 1 ? `<label class="t2-field" style="margin-top:16px;max-width:320px"><span class="t2-lab">Group</span><select data-n="gid">${activeGroups().map((g) => `<option value="${g.id}"${g.id === N.gid ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}`;
     } else if (N.step === 2 && N.kind === "unit") {
       body = `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:14px"><h2 class="t2-h" style="margin:0">Which unit and sections?</h2>
         <label class="t2-field"><span class="t2-lab">Unit</span><select data-n="unit">${live.map((u) => `<option value="${u.no}"${u.no === N.unit ? " selected" : ""}>Unit ${u.no} · ${esc(u.topic)}</option>`).join("")}</select></label></div>
@@ -452,8 +475,10 @@
         ${picked.length ? "" : `<p class="t2-muted" style="margin:8px 0 0">Files can’t be kept in a draft: if you leave this page, choose them again.</p>`}`;
     } else if (N.step === 3) {
       const quick = [["Tomorrow", 1], ["In 3 days", 3], ["In a week", 7]];
+      const nl = nextLesson(groups.find((g) => g.id === N.gid)), before = nl && new Date(nl.getTime() - 60000);
+      const bk = before ? `${dayKey(before)}|${two(before.getHours())}:${two(before.getMinutes())}` : "";
       body = `<h2 class="t2-h">When is it due?</h2>
-        <div class="t2-quick">${quick.map(([l, d]) => { const k = dayKey(new Date(Date.now() + d * 864e5)); return `<button class="t2-btn${N.date === k ? " on" : ""}" data-quick="${k}">${l}</button>`; }).join("")}</div>
+        <div class="t2-quick">${before ? `<button class="t2-btn${N.date + "|" + N.time === bk ? " on" : ""}" data-quick="${bk}">Before the next lesson <span class="t2-muted" style="font-weight:600">· ${esc(lessonStr(before))}</span></button>` : ""}${quick.map(([l, d]) => { const k = dayKey(new Date(Date.now() + d * 864e5)); return `<button class="t2-btn${N.date === k && N.date + "|" + N.time !== bk ? " on" : ""}" data-quick="${k}">${l}</button>`; }).join("")}</div>
         <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:14px">
           <label class="t2-field"><span class="t2-lab">Date</span><input type="date" data-n="date" value="${esc(N.date)}" min="${dayKey(new Date())}"></label>
           <label class="t2-field"><span class="t2-lab">Time</span><input type="time" data-n="time" value="${esc(N.time)}"></label></div>
@@ -586,16 +611,17 @@
   }
   function slipsHtml(list) {
     const ok = list.filter((c) => c.username), bad = list.filter((c) => c.error);
-    return `${ok.length ? `<div class="t2-card t2-pad" style="border-color:var(--hw-line);background:var(--hw-card)"><b>${ok.length === 1 ? "New login ready." : ok.length + " accounts created."}</b> Print or copy ${ok.length === 1 ? "it" : "them"} now: passwords are never shown again.
+    const reset = slipCache && String(slipCache.for).startsWith("group:");
+    return `${ok.length ? `<div class="t2-card t2-pad" style="border-color:var(--hw-line);background:var(--hw-card)"><b>${ok.length === 1 ? "New login ready." : reset ? `New passwords ready for ${ok.length} students.` : ok.length + " accounts created."}</b> Print or copy ${ok.length === 1 ? "it" : "them"} now: passwords are never shown again.
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="t2-btn pri" data-print>Print login slips</button><button class="t2-btn" data-copyall>Copy all</button><button class="t2-btn" data-slipclose>Done</button></div>
         <div class="t2-slips">${ok.map(slipHtml).join("")}</div></div>` : ""}
-      ${bad.length ? `<p class="t2-msg err">Not created: ${bad.map((b) => esc(b.name) + " (" + esc(b.error) + ")").join(", ")}</p>` : ""}`;
+      ${bad.length ? `<p class="t2-msg err">${reset ? "No new password for" : "Not created"}: ${bad.map((b) => esc(b.name) + " (" + esc(b.error) + ")").join(", ")}</p>` : ""}`;
   }
   function pAdd() {
     view.innerHTML = head("Add students", "", "", false) + `<div style="display:flex;flex-direction:column;gap:16px;max-width:860px">
-      ${groups.length ? `<div class="t2-card t2-pad"><h2 class="t2-h">New students</h2>
+      ${activeGroups().length ? `<div class="t2-card t2-pad"><h2 class="t2-h">New students</h2>
         <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:12px">
-          <label class="t2-field"><span class="t2-lab">Group</span><select id="addg">${groups.map((g) => `<option value="${g.id}"${g.id === gid ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label></div>
+          <label class="t2-field"><span class="t2-lab">Group</span><select id="addg">${activeGroups().map((g) => `<option value="${g.id}"${g.id === (R.id || gid) ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label></div>
         <label class="t2-field"><span class="t2-lab">Full names: one per line</span><textarea id="addnames" rows="5" placeholder="Aziz Karimov&#10;Madina Yusupova"></textarea></label>
         <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap"><button class="t2-btn pri big" id="addgo">Create accounts</button><span class="t2-msg" id="addmsg" role="status"></span></div>
         <div id="addres" style="margin-top:12px">${slipCache && slipCache.for === "add" ? slipsHtml(slipCache.list) : ""}</div></div>` : ""}
@@ -753,6 +779,267 @@
         ${row("Old teacher page", "Still works while you try the new one.", `<a class="t2-btn" href="teacher.html">Open the old page</a>`)}</section></div>`;
   }
 
+  /* ---------- Groups ---------- */
+  let ANN = null, gslipFor = null;
+  const fmtDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  async function loadAnn() {
+    const { data, error } = await sb.from("announcements").select("*").order("created_at", { ascending: false }).limit(300);
+    if (error) { ANN = { list: [], seen: [], error }; return ANN; }
+    const ids = (data || []).map((a) => a.id);
+    const sn = ids.length ? await sb.from("announcement_seen").select("announcement_id, student_id, acked, seen_at").in("announcement_id", ids) : { data: [] };
+    ANN = { list: data || [], seen: sn.data || [] };
+    return ANN;
+  }
+  /* last 30 days, every active group: homework done, average score, writing band */
+  async function loadCompare() {
+    if (cmpData) return cmpData;
+    const since = Date.now() - 30 * 864e5, act = activeGroups();
+    const A = assignments.filter((a) => act.some((g) => g.id === a.group_id) && new Date(a.due_at).getTime() >= since);
+    const ids = A.map((a) => a.id);
+    const [att, wr] = ids.length ? await Promise.all([
+      fetchAll(() => sb.from("attempts").select("id, student_id, assignment_id, ex, score, total, created_at").in("assignment_id", ids).order("id")),
+      fetchAll(() => sb.from("writing").select("id, student_id, assignment_id, task, submitted_at, updated_at, marked_at, marks").in("assignment_id", ids).order("id")),
+    ]) : [[], []];
+    const reqs = {};
+    for (const a of A) reqs[a.id] = await HW.reqsOf(a);
+    const X = { att, wr, reqs };
+    cmpData = act.map((g) => {
+      const S = students.filter((s) => s.group_id === g.id && s.active), GA = A.filter((a) => a.group_id === g.id);
+      let dn = 0, tot = 0; const sc = [];
+      GA.forEach((a) => S.forEach((s) => { const c = cell(s.user_id, a, X); dn += c.st.done; tot += c.st.total; c.items.forEach((i) => i.first && sc.push(i.first.score / i.first.total)); }));
+      const bands = wr.filter((w) => GA.some((a) => a.id === w.assignment_id) && w.marked_at && w.marks && w.marks.overall != null && S.some((s) => s.user_id === w.student_id)).map((w) => Number(w.marks.overall));
+      const nl = nextLesson(g);
+      return { g, n: S.length, done: tot ? Math.round((100 * dn) / tot) : null, avg: sc.length ? Math.round((100 * sc.reduce((s, x) => s + x, 0)) / sc.length) : null, band: bands.length ? (Math.round((2 * bands.reduce((s, x) => s + x, 0)) / bands.length) / 2).toFixed(1) : null, next: nl ? lessonStr(nl) : "" };
+    });
+    return cmpData;
+  }
+  function pGroups() {
+    const want = R.id && groups.find((g) => g.id === R.id);
+    if (want && want.id !== gid) {
+      gid = want.id; LS.set("group", gid); view.innerHTML = `<div class="t2-loading">Loading…</div>`;
+      loadGroup().then(() => { rankData = null; if (R.page === "groups") render(); });
+      return;
+    }
+    const g = groups.find((x) => x.id === gid), act = activeGroups(), arch = groups.filter((x) => x.archived_at);
+    const S = students.filter((s) => s.group_id === gid && s.active), tab = R.sub === "ann" ? "ann" : "group";
+    const item = (x) => { const n = students.filter((s) => s.group_id === x.id && s.active).length, sc = schedStr(x);
+      return x.archived_at ? `<div class="t2-gitem arch${x.id === gid ? " on" : ""}"><a href="#groups/${x.id}" style="flex:1;min-width:0;text-decoration:none"><b>${esc(x.name)}</b><span>${n} student${n === 1 ? "" : "s"} · results kept</span></a><button class="t2-btn" data-grestore="${x.id}">Restore</button></div>`
+        : `<a class="t2-gitem${x.id === gid ? " on" : ""}" href="#groups/${x.id}"${x.id === gid ? ' aria-current="true"' : ""}><i style="background:${gColor(x.id)}"></i><span style="flex:1;min-width:0"><b>${esc(x.name)}</b><span>${n} student${n === 1 ? "" : "s"}${sc ? " · " + esc(sc) : ""}</span></span></a>`; };
+    const list = `<section class="t2-glist" aria-label="Group list">${act.map(item).join("")}${arch.length ? `<div class="t2-month" style="margin:10px 2px 2px">Archived</div>${arch.map(item).join("")}` : ""}</section>`;
+    const tabs = `<nav class="t2-seg" aria-label="Group pages" style="max-width:420px"><a href="#groups/${gid}" class="${tab === "group" ? "on" : ""}"${tab === "group" ? ' aria-current="page"' : ""}>Group</a><a href="#groups/${gid}/ann" class="${tab === "ann" ? "on" : ""}"${tab === "ann" ? ' aria-current="page"' : ""}>Announcements</a></nav>`;
+    view.innerHTML = head("Groups", "", `<button class="t2-btn pri" data-gnew>${svg("plus", 16)}New group</button>`, false) + `
+      ${act.length > 1 ? `<section class="t2-card t2-tablewrap" id="cmp"><div class="t2-loading" style="padding:18px">Comparing groups…</div></section>` : ""}
+      <div class="t2-gwrap">${list}<section class="t2-gmain" aria-label="${esc(g ? g.name : "Group")}">${g ? tabs + (tab === "ann" ? annPanel(g) : groupPanel(g, S)) : `<div class="t2-card t2-empty">Create your first group.</div>`}</section></div>`;
+    if (act.length > 1) loadCompare().then((c) => { const box = $("#cmp"); if (!box || R.page !== "groups") return; box.innerHTML = cmpTable(c); }).catch(() => { const box = $("#cmp"); if (box) box.innerHTML = `<div class="t2-empty">Could not compare the groups.</div>`; });
+    if (tab === "ann" && g) loadAnn().then(() => { const box = $("#annlist"); if (box && R.page === "groups" && R.sub === "ann") box.innerHTML = annList(g); });
+  }
+  function cmpTable(c) {
+    return `<table class="t2-table"><caption style="text-align:left;padding:14px 16px 4px;font-size:16px;font-weight:800">Compare groups <span class="t2-muted" style="font-weight:600;font-size:12.5px">· homework due in the last 30 days or later</span></caption>
+      <thead><tr><th>Group</th><th>Students</th><th>Homework done</th><th>Average score</th><th>Writing band</th><th>Next lesson</th></tr></thead><tbody>
+      ${c.map((r) => `<tr><td><b>${esc(r.g.name)}</b></td><td class="num">${r.n}</td><td class="num">${pct(r.done)}</td><td class="num" style="font-weight:700;color:var(--sec)">${pct(r.avg)}</td><td class="num">${r.band || "–"}</td><td class="t2-muted">${esc(r.next || "No schedule")}</td></tr>`).join("")}</tbody></table>`;
+  }
+  function groupPanel(g, S) {
+    const gs = gset(g), nl = nextLesson(g), started = new Date(g.created_at).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+    const others = activeGroups().filter((x) => x.id !== g.id);
+    const sw = (k, label) => `<button class="t2-switch" role="switch" aria-label="${label}" aria-checked="${!!gs[k]}" data-gset="${k}"></button>`;
+    const row = (t, s, ctl) => `<div class="t2-row"><div class="tx"><b>${t}</b><span>${s}</span></div>${ctl}</div>`;
+    const mv = (s) => `<details class="t2-move"><summary class="t2-btn" aria-label="Move ${esc(s.display_name)} to another group">Move<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <div class="menu"><div class="lab">Move to</div>${others.length ? others.map((x) => `<button data-move="${s.user_id}|${x.id}"><i style="background:${gColor(x.id)}"></i>${esc(x.name)}</button>`).join("") : `<div class="none">No other group yet. Create one with “New group”.</div>`}<div class="cur"><i style="background:${gColor(g.id)}"></i>${esc(g.name)} · current</div></div></details>`;
+    return `<div class="t2-card t2-pad" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
+        <div><h2 style="margin:0;font-size:23px;font-weight:800">${esc(g.name)}${g.archived_at ? ` <span class="t2-chip">Archived</span>` : ""}</h2>
+          <div class="t2-muted" style="font-size:13.5px;margin-top:3px">${S.length} student${S.length === 1 ? "" : "s"} · started ${esc(started)}${g.archived_at ? ` · archived ${esc(fmtDay(g.archived_at))}` : nl ? ` · next lesson <b style="color:var(--ink)">${esc(lessonStr(nl))}</b>` : ""}</div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="t2-btn" data-grename="${g.id}">Rename</button>${g.archived_at ? `<button class="t2-btn" data-grestore="${g.id}">Restore</button>` : `<button class="t2-btn" data-garchive="${g.id}">Archive</button>`}<button class="t2-btn danger" data-gdelete="${g.id}">Delete…</button></div>
+      </div>
+      <div class="t2-cols">
+        <div class="t2-gcol">
+          <section class="t2-card t2-pad"><h3 class="t2-h" style="margin-bottom:4px">Lesson schedule</h3>
+            <div class="t2-days" role="group" aria-label="Lesson days">${DAYS.map((d, i) => `<button aria-pressed="${(g.days || []).includes(i + 1)}" data-gday="${i + 1}">${d}</button>`).join("")}</div>
+            <label class="t2-inl"><span>Starts at</span><input type="time" id="glesson" value="${esc(g.lesson_time ? String(g.lesson_time).slice(0, 5) : "")}" aria-label="Lesson start time"></label>
+            <p class="t2-muted" style="margin:10px 0 0;line-height:1.5">New homework gets a <b style="color:var(--ink)">Before the next lesson</b> button (1 minute before the lesson starts), and Today shows the next lesson.</p></section>
+          <section class="t2-card t2-pad"><h3 class="t2-h" style="margin-bottom:2px">Group settings</h3>
+            ${row("Accept late work", "For new homework. Late work is marked “Late” in results.", sw("late", "Accept late work"))}
+            ${row("Default deadline time", "Used for new homework in this group.", `<input type="time" id="gdeadline" value="${esc(gs.time)}" aria-label="Default deadline time">`)}
+            ${row("Show the class rank", "On the students’ homepage.", sw("rank", "Show the class rank to students"))}</section>
+        </div>
+        <div class="t2-gcol">
+          <section class="t2-card t2-pad"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 class="t2-h" style="margin:0">Students · ${S.length}</h3>${g.archived_at ? "" : `<a class="t2-link" href="#add/${g.id}">+ Add students</a>`}</div>
+            <div style="margin-top:6px">${S.length ? S.map((s) => `<div class="t2-grow"><span class="t2-av" style="background:${avColor(s.user_id)}">${esc(initials(s.display_name))}</span><a class="t2-gname" href="#students/${s.user_id}">${esc(s.display_name)}</a>${mv(s)}</div>`).join("") : `<div class="t2-empty" style="padding:12px 0">No students in this group.</div>`}</div>
+            <p class="t2-muted" style="margin:8px 0 0">Moving a student keeps all their results and saved work. From then on they see the new group’s homework.</p></section>
+          <section class="t2-card t2-pad" style="display:flex;flex-direction:column;gap:12px"><h3 class="t2-h" style="margin:0">Tools</h3>
+            <div class="t2-tool"><span>Copy homework to another group</span><button class="t2-btn" data-gcopy>Choose homework…</button></div>
+            <div class="t2-tool"><span>End-of-course report</span><button class="t2-btn" data-export>Excel</button><button class="t2-btn" data-greport>Printable pages</button></div>
+            <div class="t2-tool"><span>Login slips for the whole group</span><button class="t2-btn" data-gslips>Print new slips…</button></div>
+            <p class="t2-muted" style="margin:0">Passwords are never stored, so new slips give everyone a new password.</p>
+            <div id="gslips">${slipCache && slipCache.for === "group:" + g.id ? slipsHtml(slipCache.list) : ""}</div></section>
+          <div class="t2-note bad"><b>Archive or delete?</b> Archive hides the group from your lists but keeps its homework, scores and essays, and its students can still log in. Delete removes the group for good: it only works when the group has no students.</div>
+        </div>
+      </div>`;
+  }
+  async function saveGroup(id, patch, msg) {
+    const { error } = await sb.from("groups").update(patch).eq("id", id);
+    if (error) { alert(/groups_name_key|duplicate/i.test(error.message) ? "A group with this name already exists." : RGN.friendly(error)); return false; }
+    const g = groups.find((x) => x.id === id); if (g) Object.assign(g, patch);
+    cmpData = null; if (msg) toast(msg); return true;
+  }
+
+  /* announcements */
+  const tgText = (a) => `${a.important ? "❗ Important" : "📢 Announcement"}\n\n${a.body}${SET.name ? `\n\n${SET.name}` : ""}`;
+  function annPanel(g) {
+    const d = LS.get("anndraft", {}), until = d.until && d.until >= dayKey(new Date()) ? d.until : dayKey(new Date(Date.now() + 3 * 864e5));
+    const to = (d.to || [g.id]).filter((id) => activeGroups().some((x) => x.id === id));
+    if (!to.length && !g.archived_at) to.push(g.id);
+    return `${g.archived_at ? `<div class="t2-note">This group is archived. Restore it to post announcements to it.</div>` : ""}
+      <section class="t2-card t2-pad" style="display:flex;flex-direction:column;gap:12px"><h2 class="t2-h" style="margin:0">New announcement</h2>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span class="t2-lab" style="margin:0">Send to</span>${activeGroups().map((x) => `<label class="t2-check" style="padding:8px 12px"><input type="checkbox" data-anto="${x.id}"${to.includes(x.id) ? " checked" : ""}>${esc(x.name)}</label>`).join("")}</div>
+        <label class="t2-field"><span class="t2-lab">Message</span><textarea id="anbody" rows="3" maxlength="1500" placeholder="e.g. The Unit 7 vocabulary quiz is on Wednesday. Revise words 1–30.">${esc(d.body || "")}</textarea></label>
+        <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end">
+          <label class="t2-field"><span class="t2-lab">Show until</span><input type="date" id="anuntil" value="${esc(until)}" min="${dayKey(new Date())}"></label>
+          <div><span class="t2-lab">Type</span><div class="t2-seg" role="radiogroup" style="margin-top:6px">${[["0", "Normal"], ["1", "Important"]].map(([v, l]) => `<button role="radio" aria-checked="${(d.imp ? "1" : "0") === v}" class="${(d.imp ? "1" : "0") === v ? "on" : ""}" data-animp="${v}">${l}</button>`).join("")}</div></div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button class="t2-btn pri" data-anpost>Post on the website</button><button class="t2-btn" data-ancopy>Copy for Telegram</button><span class="t2-msg" id="anmsg" role="status"></span></div>
+        <p class="t2-muted" style="margin:0">Students see it at the top of their homepage until the end of the date you choose. “Important” stays until they tap “Got it”.</p></section>
+      <div id="annlist">${ANN ? annList(g) : `<div class="t2-loading" style="padding:18px">Loading…</div>`}</div>`;
+  }
+  function annCard(a, ended) {
+    const S = students.filter((s) => s.group_id === a.group_id && s.active), sn = ANN.seen.filter((x) => x.announcement_id === a.id && (a.important ? x.acked : true));
+    const yes = S.filter((s) => sn.some((x) => x.student_id === s.user_id)), no = S.filter((s) => !yes.includes(s));
+    return `<div class="t2-card t2-pad t2-ann${a.important ? " imp" : ""}">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center"><span style="display:flex;gap:6px;flex-wrap:wrap">${a.important ? `<span class="t2-chip bad">Important</span>` : `<span class="t2-chip">Normal</span>`}</span><span class="t2-muted">Posted ${esc(fmtDay(a.created_at))} · ${ended ? "ended" : "until"} ${esc(fmtDay(a.show_until))}</span></div>
+      <div class="body">${esc(a.body)}</div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center"><span class="t2-muted"><b style="color:var(--ok)">✓ ${yes.length} of ${S.length}</b> ${a.important ? "tapped “Got it”" : "have seen it"}${no.length ? ` · Not yet: ${esc(no.map((s) => s.display_name).join(", "))}` : ""}</span>
+        <span style="display:flex;flex-wrap:wrap;gap:6px"><button class="t2-btn" data-antg="${a.id}">Copy for Telegram</button>${ended ? "" : `<button class="t2-btn" data-anedit="${a.id}">Edit</button>`}<button class="t2-btn danger" data-andel="${a.id}">Remove</button></span></div></div>`;
+  }
+  function annList(g) {
+    if (ANN.error) return `<p class="t2-msg err">Could not load announcements. ${esc(RGN.friendly(ANN.error))}</p>`;
+    const mine = ANN.list.filter((a) => a.group_id === g.id), now = Date.now();
+    const on = mine.filter((a) => new Date(a.show_until).getTime() > now), off = mine.filter((a) => new Date(a.show_until).getTime() <= now).slice(0, 10);
+    return `<h2 class="t2-h" style="margin-top:6px">Showing now · ${esc(g.name)}</h2>${on.length ? on.map((a) => annCard(a, false)).join("") : `<div class="t2-card t2-empty">Nothing is showing to this group right now.</div>`}
+      ${off.length ? `<details class="t2-card t2-pad" style="margin-top:4px"><summary style="cursor:pointer;font-weight:700">Ended · ${off.length}</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">${off.map((a) => annCard(a, true)).join("")}</div></details>` : ""}`;
+  }
+  const annDraft = () => { const d = { to: $$("[data-anto]").filter((x) => x.checked).map((x) => x.dataset.anto), body: ($("#anbody") || {}).value || "", until: ($("#anuntil") || {}).value || "", imp: !!$("[data-animp='1'].on") }; LS.set("anndraft", d); return d; };
+  const endOfDay = (k) => new Date(`${k}T23:59:59`).toISOString();
+
+  /* copy homework, report pages, new slips, delete */
+  function copyModal() {
+    const others = activeGroups().filter((x) => x.id !== gid), A = D.A.slice().sort((x, y) => new Date(y.due_at) - new Date(x.due_at));
+    if (!others.length) { modal(`<h3>Copy homework</h3><p class="t2-muted">Create another group first. Then you can copy homework to it.</p><button class="t2-btn" data-close>Close</button>`); return; }
+    if (!A.length) { modal(`<h3>Copy homework</h3><p class="t2-muted">This group has no homework to copy yet.</p><button class="t2-btn" data-close>Close</button>`); return; }
+    const first = A[0], due = new Date(first.due_at), fut = due.getTime() > Date.now(), d0 = fut ? due : new Date(Date.now() + 3 * 864e5);
+    const t0 = fut ? `${two(due.getHours())}:${two(due.getMinutes())}` : gset(others[0]).time;
+    modal(`<h3>Copy homework to another group</h3>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <label class="t2-field"><span class="t2-lab">Homework</span><select id="cphw">${A.map((a) => `<option value="${a.id}">${esc(title(a))} · ${esc(dueText(a.due_at))}</option>`).join("")}</select></label>
+        <div><span class="t2-lab">Copy to</span><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${others.map((x, i) => `<label class="t2-check" style="padding:8px 12px"><input type="checkbox" data-cpg="${x.id}"${i === 0 ? " checked" : ""}>${esc(x.name)}</label>`).join("")}</div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px"><label class="t2-field"><span class="t2-lab">New deadline</span><input type="date" id="cpdate" value="${dayKey(d0)}" min="${dayKey(new Date())}"></label><label class="t2-field"><span class="t2-lab">Time</span><input type="time" id="cptime" value="${esc(t0)}"></label></div>
+        <label class="t2-check"><input type="checkbox" id="cplate"${first.allow_late ? " checked" : ""}>Accept late work</label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="t2-btn pri" id="cpgo">Copy</button><button class="t2-btn" data-close>Cancel</button><span class="t2-msg" id="cpmsg" role="status"></span></div>
+        <p class="t2-muted" style="margin:0">Uploaded files are copied too. The copy is a separate homework: results stay apart.</p></div>`);
+  }
+  async function doCopy(btn) {
+    const m = $("#cpmsg"), a = D.A.find((x) => x.id === $("#cphw").value), to = $$("[data-cpg]").filter((x) => x.checked).map((x) => x.dataset.cpg);
+    const due = new Date(`${$("#cpdate").value}T${$("#cptime").value || "23:59"}:00`);
+    const err = (t) => { m.className = "t2-msg err"; m.textContent = t; };
+    if (!a) return err("Choose the homework.");
+    if (!to.length) return err("Choose at least one group.");
+    if (isNaN(due) || due.getTime() <= Date.now()) return err("Choose a deadline in the future.");
+    btn.disabled = true; m.className = "t2-msg"; m.textContent = "Copying…";
+    for (const tg of to) {
+      const id = crypto.randomUUID(), files = [], done = [];
+      try {
+        for (let i = 0; i < (a.files || []).length; i++) {
+          const f = a.files[i], path = `${tg}/${id}/${f.path.split("/").pop()}`;
+          m.textContent = `Copying file ${i + 1} of ${a.files.length}…`;
+          const { error } = await sb.storage.from("homework").copy(f.path, path);
+          if (error) throw new Error(`${f.name}: ${RGN.friendly(error)}`);
+          done.push(path); files.push(Object.assign({}, f, { path }));
+        }
+        const row = { id, group_id: tg, kind: a.kind, unit: a.unit, sections: a.sections || [], reqs: a.reqs || [], files, title: a.title, note: a.note || "", due_at: due.toISOString(), allow_late: $("#cplate").checked };
+        const { error } = await sb.from("assignments").insert(row);
+        if (error) throw new Error(RGN.friendly(error));
+      } catch (e) {
+        if (done.length) await sb.storage.from("homework").remove(done);
+        btn.disabled = false; return err("Not copied. " + RGN.friendly(e));
+      }
+    }
+    closeModal(); await reloadQuiet(); render();
+    toast(`Copied to ${to.map((id) => (groups.find((g) => g.id === id) || {}).name).join(", ")} ✓`);
+  }
+  function printReport() {
+    const g = groups.find((x) => x.id === gid), A = D.A.slice().sort((x, y) => new Date(x.due_at) - new Date(y.due_at));
+    if (!D.S.length) { alert("This group has no students."); return; }
+    const to = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    const pages = D.S.map((s) => {
+      const cs = A.map((a) => ({ a, c: cell(s.user_id, a) })), dn = cs.reduce((n, x) => n + x.c.st.done, 0), tot = cs.reduce((n, x) => n + x.c.st.total, 0), sc = cs.filter((x) => x.c.avg != null);
+      const ws = D.wr.filter((w) => w.student_id === s.user_id && w.marked_at && w.marks && w.marks.overall != null).sort((x, y) => (x.submitted_at < y.submitted_at ? -1 : 1));
+      const avgBand = ws.length ? (Math.round((2 * ws.reduce((n, w) => n + Number(w.marks.overall), 0)) / ws.length) / 2).toFixed(1) : "–";
+      return `<section class="t2-rep"><div class="rh"><b>RGN_IELTS · ${esc(g.name)}</b><span>Course report · ${esc(to)}</span></div>
+        <h1>${esc(s.display_name)}</h1>
+        <div class="rs"><div><span>Homework done</span><b>${tot ? Math.round((100 * dn) / tot) : 0}%</b></div><div><span>Average score</span><b>${sc.length ? Math.round(sc.reduce((n, x) => n + x.c.avg, 0) / sc.length) + "%" : "–"}</b></div><div><span>Essays marked</span><b>${ws.length}</b></div><div><span>Average writing band</span><b>${avgBand}</b></div></div>
+        <table><thead><tr><th>Homework</th><th>Due</th><th>Status</th><th>Score</th></tr></thead><tbody>${cs.map(({ a, c }) => `<tr><td>${esc(title(a))}</td><td>${esc(fmt(a.due_at).replace(/,.*$/, ""))}</td><td>${esc(c.st.label.replace(" ✓", ""))}</td><td>${pct(c.avg)}</td></tr>`).join("") || `<tr><td colspan="4">No homework.</td></tr>`}</tbody></table>
+        ${ws.length ? `<h2>Writing</h2><table><thead><tr><th>Essay</th><th>Sent</th><th>Band</th></tr></thead><tbody>${ws.map((w) => { const a = D.A.find((x) => x.id === w.assignment_id); return `<tr><td>${esc(a ? title(a).replace(/ · .*/, "") : "")} · ${w.task === "task1" ? "Task 1" : "Task 2"}</td><td>${esc(fmt(w.submitted_at).replace(/,.*$/, ""))}</td><td>${band(w.marks)}</td></tr>`; }).join("")}</tbody></table>` : ""}
+        <h2>Teacher’s comment</h2><div class="lines"></div><div class="sig">${esc(SET.name || "")}</div></section>`;
+    }).join("");
+    $("#print").innerHTML = `<div class="t2-reps">${pages}</div>`;
+    document.body.classList.add("t2-printrep");
+    window.addEventListener("afterprint", () => document.body.classList.remove("t2-printrep"), { once: true });
+    setTimeout(() => window.print(), 80);
+  }
+  function slipsModal() {
+    const g = groups.find((x) => x.id === gid);
+    if (!D.S.length) { modal(`<h3>Print new slips</h3><p class="t2-muted">This group has no students.</p><button class="t2-btn" data-close>Close</button>`); return; }
+    modal(`<h3>New passwords for ${esc(g.name)}?</h3><p>All ${D.S.length} students get a new password. <b>Their old passwords stop working straight away</b>, so give them the new slips before they next log in.</p>
+      <p class="t2-muted">Passwords are never stored, so this is the only way to print slips again. Their homework and results are not touched.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="t2-btn pri" id="gslipgo">Make new passwords</button><button class="t2-btn" data-close>Cancel</button><span class="t2-msg" id="gslipmsg" role="status"></span></div>`);
+  }
+  async function doSlips(btn) {
+    const g = groups.find((x) => x.id === gid), list = [], m = $("#gslipmsg");
+    btn.disabled = true;
+    for (let i = 0; i < D.S.length; i++) {
+      const s = D.S[i]; m.className = "t2-msg"; m.textContent = `Making ${i + 1} of ${D.S.length}…`;
+      try { const r = await RGN.teacherAction({ action: "reset_password", student_id: s.user_id }); r.group = g.name; r.name = r.name || s.display_name; list.push(r); }
+      catch (e) { list.push({ name: s.display_name, error: RGN.friendly(e) }); }
+    }
+    slipCache = { for: "group:" + g.id, list }; closeModal(); render();
+    const b = $("#gslips"); if (b) b.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+  function deleteModal(id) {
+    const g = groups.find((x) => x.id === id), n = students.filter((s) => s.group_id === id).length;
+    if (n) { modal(`<h3>Delete ${esc(g.name)}?</h3><p>${esc(g.name)} still has ${n} student${n === 1 ? "" : "s"}. Move them to another group or remove them first, then you can delete the group.</p><p class="t2-muted">If you only want it out of your lists, use <b>Archive</b>: everything is kept.</p><button class="t2-btn" data-close>Close</button>`); return; }
+    const hw = assignments.filter((a) => a.group_id === id).length;
+    modal(`<h3>Delete ${esc(g.name)} for good?</h3><p>This deletes the group${hw ? `, its ${hw} homework` : ""} and its announcements. <b>It cannot be undone.</b></p>
+      <label class="t2-field"><span class="t2-lab">Type the group name to confirm</span><input type="text" id="gdelname" autocomplete="off" placeholder="${esc(g.name)}"></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px"><button class="t2-btn danger" id="gdelgo" data-id="${id}">Delete the group</button><button class="t2-btn" data-close>Cancel</button><span class="t2-msg" id="gdelmsg" role="status"></span></div>`);
+  }
+  async function doDelete(btn) {
+    const id = btn.dataset.id, g = groups.find((x) => x.id === id), m = $("#gdelmsg");
+    if ($("#gdelname").value.trim() !== g.name) { m.className = "t2-msg err"; m.textContent = "The name does not match."; return; }
+    btn.disabled = true;
+    const paths = assignments.filter((a) => a.group_id === id).flatMap((a) => (a.files || []).map((f) => f.path));
+    const { error } = await sb.from("groups").delete().eq("id", id);
+    if (error) { btn.disabled = false; m.className = "t2-msg err"; m.textContent = /foreign key|students_group/i.test(error.message) ? "This group still has students. Move or remove them first." : RGN.friendly(error); return; }
+    if (paths.length) await sb.storage.from("homework").remove(paths);
+    if (gid === id) { gid = null; LS.del("group"); }
+    closeModal(); await reloadQuiet(); toast(`Group “${g.name}” deleted`); go(gid ? `#groups/${gid}` : "#groups");
+  }
+  function renameModal(id) {
+    const g = groups.find((x) => x.id === id);
+    modal(`<h3>Rename ${esc(g.name)}</h3><label class="t2-field"><span class="t2-lab">New name</span><input type="text" id="grnname" maxlength="60" value="${esc(g.name)}"></label>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="t2-btn pri" id="grngo" data-id="${id}">Save</button><button class="t2-btn" data-close>Cancel</button></div>`);
+    setTimeout(() => { const i = $("#grnname"); if (i) { i.focus(); i.select(); } }, 30);
+  }
+  function newGroupModal() {
+    modal(`<h3>New group</h3><label class="t2-field"><span class="t2-lab">Group name</span><input type="text" id="gnewname" maxlength="60" placeholder="e.g. Rising Stars"></label>
+      <div style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap"><button class="t2-btn pri" id="gnewgo">Create group</button><button class="t2-btn" data-close>Cancel</button><span class="t2-msg" id="gnewmsg" role="status"></span></div>
+      <p class="t2-muted" style="margin:10px 0 0">Then add students to it, set its lesson days and post announcements.</p>`);
+    setTimeout(() => { const i = $("#gnewname"); if (i) i.focus(); }, 30);
+  }
+  function annEditModal(id) {
+    const a = ANN.list.find((x) => x.id === id);
+    modal(`<h3>Edit announcement</h3><label class="t2-field"><span class="t2-lab">Message</span><textarea id="aebody" rows="4" maxlength="1500">${esc(a.body)}</textarea></label>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:12px"><label class="t2-field"><span class="t2-lab">Show until</span><input type="date" id="aeuntil" value="${dayKey(new Date(a.show_until))}" min="${dayKey(new Date())}"></label>
+        <label class="t2-field"><span class="t2-lab">Type</span><select id="aeimp"><option value="0"${a.important ? "" : " selected"}>Normal</option><option value="1"${a.important ? " selected" : ""}>Important</option></select></label></div>
+      <div style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap"><button class="t2-btn pri" id="aego" data-id="${id}">Save</button><button class="t2-btn" data-close>Cancel</button><span class="t2-msg" id="aemsg" role="status"></span></div>`);
+  }
+
   /* ---------- modal ---------- */
   function modal(html) {
     closeModal();
@@ -781,7 +1068,7 @@
     if ((x = q("[data-step]"))) { const s = +x.dataset.step; if (s > N.step) { for (let i = N.step; i < s; i++) if (!stepOk(i)) return; } N.step = s; saveNew(); render(); return; }
     if ((x = q("[data-kind]"))) { N.kind = x.dataset.kind; saveNew(); render(); return; }
     if ((x = q("[data-secs]"))) { N.secs = x.dataset.secs === "all" ? HW.SECTIONS.map((y) => y.id) : []; saveNew(); render(); return; }
-    if ((x = q("[data-quick]"))) { N.date = x.dataset.quick; saveNew(); render(); return; }
+    if ((x = q("[data-quick]"))) { const [d, tm] = x.dataset.quick.split("|"); N.date = d; if (tm) { N.time = tm; N.byLesson = true; } else if (N.byLesson) { N.time = gset(groups.find((g) => g.id === N.gid)).time; N.byLesson = false; } saveNew(); render(); return; }
     if ((x = q("[data-unpick]"))) { picked.splice(+x.dataset.unpick, 1); render(); return; }
     if ((x = q("[data-newclear]"))) { if (!confirm("Clear this draft and start again?")) return; N = null; picked = []; LS.del(NEWKEY); render(); return; }
     if ((x = q("[data-nav]"))) {
@@ -807,7 +1094,7 @@
     }
     if ((x = q("[data-print]"))) { const list = slipCache ? slipCache.list.filter((c) => c.username) : []; $("#print").innerHTML = `<div class="t2-slips">${list.map(slipHtml).join("")}</div>`; setTimeout(() => window.print(), 50); return; }
     if ((x = q("[data-copyall]"))) { const list = slipCache ? slipCache.list.filter((c) => c.username) : []; const txt = list.map((c) => `${c.name}\nUsername: ${c.username}\nPassword: ${c.password}\nLog in at ${SITE}login.html`).join("\n\n"); toast((await copyText(txt)) ? `Copied ${list.length} login${list.length === 1 ? "" : "s"} ✓` : "Could not copy. Select the slips and copy them by hand."); return; }
-    if ((x = q("[data-slipclose]"))) { if (!confirm("Have you printed or copied the passwords? They cannot be shown again.")) return; slipCache = null; const b = $("#slipbox") || $("#addres"); if (b) b.innerHTML = ""; return; }
+    if ((x = q("[data-slipclose]"))) { if (!confirm("Have you printed or copied the passwords? They cannot be shown again.")) return; slipCache = null; const b = $("#slipbox") || $("#addres") || $("#gslips"); if (b) b.innerHTML = ""; return; }
     if (t.id === "addgo") {
       const m = $("#addmsg"), names = $("#addnames").value.split("\n").map((y) => y.trim()).filter(Boolean), g = $("#addg").value, gname = (groups.find((y) => y.id === g) || {}).name;
       if (!names.length) { m.className = "t2-msg err"; m.textContent = "Type at least one name."; return; }
@@ -824,6 +1111,80 @@
       t.disabled = false;
       if (error) { m.className = "t2-msg err"; m.textContent = /duplicate/i.test(error.message) ? "A group with this name already exists." : RGN.friendly(error); return; }
       await reloadQuiet(); toast(`Group “${name}” created`); render(); return;
+    }
+    // groups
+    $$("details.t2-move[open]").forEach((d) => { if (!d.contains(t)) d.open = false; });
+    if ((x = q("[data-gnew]"))) { newGroupModal(); return; }
+    if (t.id === "gnewgo") {
+      const name = $("#gnewname").value.trim(), m = $("#gnewmsg");
+      if (!name) { m.className = "t2-msg err"; m.textContent = "Type a group name first."; return; }
+      t.disabled = true;
+      const id = crypto.randomUUID(), { error } = await sb.from("groups").insert({ id, name });
+      t.disabled = false;
+      if (error) { m.className = "t2-msg err"; m.textContent = /duplicate|groups_name_key/i.test(error.message) ? "A group with this name already exists." : RGN.friendly(error); return; }
+      closeModal(); await reloadQuiet(); toast(`Group “${name}” created`); go(`#groups/${id}`); return;
+    }
+    if ((x = q("[data-grename]"))) { renameModal(x.dataset.grename); return; }
+    if (t.id === "grngo") { const name = $("#grnname").value.trim(); if (!name) return; t.disabled = true; if (await saveGroup(t.dataset.id, { name }, "Renamed ✓")) { closeModal(); render(); } else t.disabled = false; return; }
+    if ((x = q("[data-garchive]"))) {
+      const g = groups.find((y) => y.id === x.dataset.garchive), n = students.filter((s) => s.group_id === g.id && s.active).length;
+      if (!confirm(`Archive ${g.name}?\n\nIt leaves your group lists. Its homework, scores and essays are kept${n ? `, and its ${n} student${n === 1 ? "" : "s"} can still log in` : ""}. You can restore it any time.`)) return;
+      if (await saveGroup(g.id, { archived_at: new Date().toISOString() }, `${g.name} archived`)) render(); return;
+    }
+    if ((x = q("[data-grestore]"))) { const g = groups.find((y) => y.id === x.dataset.grestore); if (await saveGroup(g.id, { archived_at: null }, `${g.name} restored ✓`)) render(); return; }
+    if ((x = q("[data-gdelete]"))) { deleteModal(x.dataset.gdelete); return; }
+    if (t.id === "gdelgo") { doDelete(t); return; }
+    if ((x = q("[data-gday]"))) {
+      const g = groups.find((y) => y.id === gid), d = +x.dataset.gday, cur = g.days || [];
+      const days = cur.includes(d) ? cur.filter((y) => y !== d) : cur.concat(d).sort((p, q2) => p - q2);
+      if (await saveGroup(g.id, { days }, "Saved")) { R.keepScroll = true; render(); R.keepScroll = false; } return;
+    }
+    if ((x = q("[data-gset]"))) {
+      const g = groups.find((y) => y.id === gid), k = x.dataset.gset, st = Object.assign({}, g.settings || {}, { [k]: !gset(g)[k] });
+      if (await saveGroup(g.id, { settings: st }, "Saved")) x.setAttribute("aria-checked", !!st[k]); return;
+    }
+    if ((x = q("[data-move]"))) {
+      const [sid, tg] = x.dataset.move.split("|"), s = students.find((y) => y.user_id === sid), g2 = groups.find((y) => y.id === tg);
+      x.closest("details").open = false;
+      if (!confirm(`Move ${s.display_name} to ${g2.name}?\n\nTheir results and saved work stay with them. From now on they see ${g2.name}’s homework and announcements.`)) return;
+      const { error } = await sb.from("students").update({ group_id: tg }).eq("user_id", sid);
+      if (error) { alert(RGN.friendly(error)); return; }
+      await reloadQuiet(); toast(`${s.display_name} moved to ${g2.name} ✓`); R.keepScroll = true; render(); R.keepScroll = false; return;
+    }
+    if ((x = q("[data-gcopy]"))) { copyModal(); return; }
+    if (t.id === "cpgo") { doCopy(t); return; }
+    if ((x = q("[data-greport]"))) { printReport(); return; }
+    if ((x = q("[data-gslips]"))) { slipsModal(); return; }
+    if (t.id === "gslipgo") { doSlips(t); return; }
+    // announcements
+    if ((x = q("[data-animp]"))) { $$("[data-animp]").forEach((y) => { const on = y === x; y.classList.toggle("on", on); y.setAttribute("aria-checked", on); }); annDraft(); return; }
+    if ((x = q("[data-anpost]"))) {
+      const d = annDraft(), m = $("#anmsg"), body = d.body.trim(), err = (z) => { m.className = "t2-msg err"; m.textContent = z; };
+      if (!d.to.length) return err("Choose at least one group.");
+      if (!body) return err("Write a message first.");
+      if (!d.until || d.until < dayKey(new Date())) return err("Choose today or a later date.");
+      x.disabled = true; m.className = "t2-msg"; m.textContent = "Posting…";
+      const { error } = await sb.from("announcements").insert(d.to.map((g) => ({ group_id: g, body, important: d.imp, show_until: endOfDay(d.until) })));
+      x.disabled = false;
+      if (error) return err("Not posted. " + RGN.friendly(error));
+      LS.set("anndraft", { to: d.to }); await loadAnn(); render(); toast("Posted ✓ Students see it on their homepage."); return;
+    }
+    if ((x = q("[data-ancopy]"))) { const d = annDraft(); if (!d.body.trim()) { const m = $("#anmsg"); m.className = "t2-msg err"; m.textContent = "Write a message first."; return; } toast((await copyText(tgText({ important: d.imp, body: d.body.trim() }))) ? "Copied. Paste it into your Telegram group." : "Could not copy."); return; }
+    if ((x = q("[data-antg]"))) { const a = ANN.list.find((y) => y.id === x.dataset.antg); toast((await copyText(tgText(a))) ? "Copied. Paste it into your Telegram group." : "Could not copy."); return; }
+    if ((x = q("[data-anedit]"))) { annEditModal(x.dataset.anedit); return; }
+    if (t.id === "aego") {
+      const body = $("#aebody").value.trim(), until = $("#aeuntil").value, m = $("#aemsg");
+      if (!body || !until) { m.className = "t2-msg err"; m.textContent = "Write a message and choose a date."; return; }
+      t.disabled = true;
+      const { error } = await sb.from("announcements").update({ body, show_until: endOfDay(until), important: $("#aeimp").value === "1", updated_at: new Date().toISOString() }).eq("id", t.dataset.id);
+      if (error) { t.disabled = false; m.className = "t2-msg err"; m.textContent = RGN.friendly(error); return; }
+      closeModal(); await loadAnn(); render(); toast("Saved ✓"); return;
+    }
+    if ((x = q("[data-andel]"))) {
+      if (!confirm("Remove this announcement? Students stop seeing it straight away.")) return;
+      const { error } = await sb.from("announcements").delete().eq("id", x.dataset.andel);
+      if (error) { alert(RGN.friendly(error)); return; }
+      await loadAnn(); render(); toast("Removed"); return;
     }
     // marking
     if ((x = q("[data-band]"))) { const [k, b] = x.dataset.band.split("|"), wid = markFor; const d = drafts[wid]; if (!d) return; d.comment = $("#mcom").value; d.marks[k] = +b; $$(`[data-band^="${k}|"]`).forEach((y) => { const on = y === x; y.classList.toggle("on", on); y.setAttribute("aria-pressed", on); }); const o = HW.overall(d.marks); $("#mov").textContent = o == null ? "–" : o.toFixed(1); return; }
@@ -855,9 +1216,12 @@
   document.addEventListener("change", async (e) => {
     const t = e.target;
     if (t.matches("[data-group]")) { gid = t.value; LS.set("group", gid); view.innerHTML = `<div class="t2-loading">Loading…</div>`; await loadGroup(); rankData = null; render(); return; }
-    if (t.matches("[data-n]") && N) { const k = t.dataset.n; N[k] = t.type === "checkbox" ? t.checked : k === "unit" ? +t.value : t.value; saveNew(); if (k === "unit" || k === "gid" || k === "date") render(); return; }
+    if (t.matches("[data-n]") && N) { const k = t.dataset.n; N[k] = t.type === "checkbox" ? t.checked : k === "unit" ? +t.value : t.value; if (k === "gid") { const gs = gset(groups.find((g) => g.id === N.gid)); N.time = gs.time; N.late = gs.late !== false; } saveNew(); if (k === "unit" || k === "gid" || k === "date") render(); return; }
     if (t.matches("[data-sec]") && N) { N.secs = $$("[data-sec]").filter((y) => y.checked).map((y) => y.dataset.sec); saveNew(); return; }
     if (t.id === "hwfiles") { for (const f of t.files) if (!picked.some((p) => p.name === f.name && p.size === f.size)) picked.push(f); t.value = ""; render(); return; }
+    if (t.id === "glesson") { if (await saveGroup(gid, { lesson_time: t.value || null }, "Saved")) { R.keepScroll = true; render(); R.keepScroll = false; } return; }
+    if (t.id === "gdeadline") { const g = groups.find((y) => y.id === gid); await saveGroup(gid, { settings: Object.assign({}, g.settings || {}, { time: t.value || "23:59" }) }, "Saved"); return; }
+    if (t.matches("[data-anto]") || t.id === "anuntil") { annDraft(); return; }
     if (t.id === "stime") { SET.time = t.value || "23:59"; saveSet(); toast("Saved"); return; }
     if (t.id === "sname") { SET.name = t.value.trim(); saveSet(); toast("Saved"); return; }
   });
@@ -865,6 +1229,7 @@
     const t = e.target;
     if (t.id === "stq") { stSearch = t.value; const pos = t.selectionStart; render(); const n = $("#stq"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } return; }
     if (t.matches("[data-n]") && N && t.type !== "checkbox") { N[t.dataset.n] = t.value; saveNew(); return; }
+    if (t.id === "anbody") { annDraft(); return; }
     if (t.id === "mcom") { const wid = markFor; if (drafts[wid]) drafts[wid].comment = t.value; }
   });
   document.addEventListener("submit", async (e) => {

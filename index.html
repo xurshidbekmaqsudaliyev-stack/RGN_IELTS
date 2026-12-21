@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=37"></script>
+<script src="assets/js/theme.js?v=38"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=37">
+<link rel="stylesheet" href="assets/css/app.css?v=38">
 <style>
   .ugrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:8px 0 30px}
   .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:var(--card);box-shadow:var(--shadow)}
@@ -33,18 +33,25 @@
   .rank td.p{width:62px;text-align:right;font-weight:800;white-space:nowrap}.rank td.p small{font-weight:600;color:var(--muted)}
   .ulinks{display:flex;gap:8px;margin-top:4px;font-size:12.5px}
   .ulinks a{color:var(--sec);font-weight:700}
+  .ann{margin:16px 0 0;border-left:4px solid var(--sec)}
+  .ann.imp{border-left-color:var(--bad);background:var(--bad-soft)}
+  .ann .annb{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px;line-height:1.55;margin:8px 0 0}
+  .ann .annh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ann .annh b{font-size:15px}
+  .ann .annd{font-size:12.5px;color:var(--muted)}.ann .annh .annd{margin-left:auto}
+  .ann .annf{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+  .ann .annok{font-size:14px;padding:8px 18px;cursor:pointer;font-family:inherit}
   @media (min-width:900px){ .two-col{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;align-items:start} .two-col .panel{margin:16px 0 0} }
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
 <main class="wrap" id="home"><div class="loading">Loading…</div></main>
-<script src="assets/js/config.js?v=37"></script>
+<script src="assets/js/config.js?v=38"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=37"></script>
-<script src="assets/js/fresh.js?v=37"></script>
-<script src="assets/js/hw.js?v=37"></script>
-<script src="assets/js/menu.js?v=37"></script>
+<script src="assets/js/auth.js?v=38"></script>
+<script src="assets/js/fresh.js?v=38"></script>
+<script src="assets/js/hw.js?v=38"></script>
+<script src="assets/js/menu.js?v=38"></script>
 <script>
 (async function () {
   const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -68,9 +75,36 @@
   }
 
   /* ---------- student ---------- */
+  /* update note: shows from Tue 22 Dec 07:00 Tashkent for one week, until the student taps Got it */
+  const NEWS_ID = "upd38", NEWS_FROM = Date.parse("2026-12-22T07:00:00+05:00"), NEWS_TO = Date.parse("2026-12-29T07:00:00+05:00");
+  const newsSeen = () => { try { return localStorage.getItem("rgn:news:" + NEWS_ID) === "1"; } catch (e) { return false; } };
+  function news() {
+    const now = Date.now();
+    if (now < NEWS_FROM || now >= NEWS_TO || newsSeen()) return "";
+    return `<div class="panel" id="news" role="status" style="border-left:4px solid var(--acc);background:var(--acc-soft)">
+      <h2><span class="ic">🆕</span>The site was updated</h2>
+      <p>Your answers now save online. You can start homework on your phone and finish it on a laptop: your work is there when you log in.</p>
+      <p>At the top of a unit page you will see <b>Saved ✓</b>. If it says <b>Saved on this device</b>, you are offline. Your work is safe and will save online when the internet is back.</p>
+      <p>Remember: your teacher only gets your answers when you press <b>Check answers</b> (or <b>Submit to teacher</b> for writing).</p>
+      <button class="chip fill" type="button" id="newsok" style="margin-top:6px;font-size:14px;padding:8px 18px;cursor:pointer;font-family:inherit">Got it</button></div>`;
+  }
+  home.addEventListener("click", (e) => {
+    const ok = e.target.closest("[data-annok]");
+    if (ok) {
+      const card = ok.closest(".ann"); if (card) card.remove();
+      const box = document.getElementById("ann"); if (box) box.dataset.h = box.innerHTML;
+      RGN.sb.rpc("mark_seen", { p_id: ok.dataset.annok, p_ack: true });
+      return;
+    }
+    if (!e.target.closest("#newsok")) return;
+    try { localStorage.setItem("rgn:news:" + NEWS_ID, "1"); } catch (x) {}
+    const n = document.getElementById("news"); if (n) n.remove();
+  });
   const first = String(who.name || "").split(/\s+/)[0];
   home.innerHTML = `<section class="hero"><div class="kick">${esc(who.student && who.student.groups ? who.student.groups.name : "")}</div><h1>Hello, ${esc(first)}<span>.</span></h1>
       <p>Here is your homework, your flashcards and your class rank.</p></section>
+    ${news()}
+    <div id="ann" aria-live="polite"></div>
     <div class="two-col">
       <div class="panel"><h2><span class="ic">📝</span>Current homework</h2><p class="sub">Finish each one before its deadline.</p><div id="hw"><p class="msg">Loading…</p></div></div>
       <div class="panel"><h2><span class="ic">🏆</span>Class rank</h2><p class="sub">Ranked by points: homework done × average score.</p><div id="rank"><p class="msg">Loading…</p></div></div>
@@ -122,10 +156,31 @@
     `<table class="rank">${rk.map((r) => `<tr class="${r.is_me ? "me" : ""}"><td class="r">${medal(r.rank)}</td><td class="nm"><div class="who" title="${esc(r.name)}">${esc(r.name)}${r.is_me ? " (you)" : ""}</div><div class="rb"><i style="width:${r.points}%"></i></div></td><td class="p">${r.points} <small>pts</small></td></tr>`).join("")}</table>
     <p class="msg" style="margin:10px 0 0">Points = homework done × your average score. Finish your homework <b>and</b> do it carefully to climb.</p>`);
   }
+  // announcements from the teacher, and whether this group shows the class rank
+  const annShown = new Set();
+  const annDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  async function drawAnn() {
+    const [an, sn, gr] = await Promise.all([
+      RGN.sb.from("announcements").select("id, body, important, show_until, created_at").order("created_at", { ascending: false }),
+      RGN.sb.from("announcement_seen").select("announcement_id, acked"),
+      RGN.sb.from("groups").select("settings").eq("id", who.student ? who.student.group_id : "").maybeSingle(),
+    ]);
+    if (gr && !gr.error) {
+      const off = !!(gr.data && gr.data.settings && gr.data.settings.rank === false), rp = document.getElementById("rank");
+      if (rp) { const panel = rp.closest(".panel"); panel.hidden = off; panel.parentElement.classList.toggle("two-col", !off); }
+    }
+    if (an.error || sn.error) return;   // keep what is shown
+    const acked = new Set((sn.data || []).filter((x) => x.acked).map((x) => x.announcement_id)), seen = new Set((sn.data || []).map((x) => x.announcement_id));
+    const list = (an.data || []).filter((a) => !(a.important && acked.has(a.id))).sort((x, y) => (y.important - x.important) || (x.created_at < y.created_at ? 1 : -1)).slice(0, 6);
+    setHtml("ann", list.map((a) => a.important
+      ? `<div class="panel ann imp" role="status"><h2><span class="ic">📣</span>Important</h2><p class="annb">${esc(a.body)}</p><div class="annf"><button class="chip fill annok" type="button" data-annok="${a.id}">Got it</button><span class="annd">From your teacher · ${annDay(a.created_at)}</span></div></div>`
+      : `<div class="panel ann"><div class="annh"><span class="ic">📌</span><b>From your teacher</b><span class="annd">${annDay(a.created_at)}</span></div><p class="annb">${esc(a.body)}</p></div>`).join(""));
+    list.forEach((a) => { if (!seen.has(a.id) && !annShown.has(a.id)) { annShown.add(a.id); RGN.sb.rpc("mark_seen", { p_id: a.id, p_ack: false }); } });
+  }
   // only touch the page when something changed, so nothing flickers
   function setHtml(id, html) { const el = document.getElementById(id); if (el && el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; } }
-  await drawLists();
-  if (window.RGNFresh) RGNFresh.onReturn(drawLists);
+  await Promise.all([drawAnn().catch(() => {}), drawLists()]);
+  if (window.RGNFresh) RGNFresh.onReturn(() => Promise.all([drawAnn().catch(() => {}), drawLists()]));
 })();
 </script>
 </body>

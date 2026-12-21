@@ -29,9 +29,15 @@
   /* ---------------- storage (kept on this device) ---------------- */
   const BLANK = () => ({ ans: {}, res: {}, first: {}, self: {}, w: {}, bank: {} });
   let S = BLANK();
-  function save() { if (!STORE_KEY) return; try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
-  document.addEventListener("rgn-save-now", save);
-  window.addEventListener("pagehide", save);
+  // save(true) only rewrites this device's copy (after loading or combining); any other call is a change by the student
+  function save(quiet) {
+    if (!STORE_KEY) return;
+    if (quiet !== true) { S.t = Date.now(); queuePush(); }
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {}
+  }
+  // leaving or refreshing the page only writes this device's copy (it is not a new change), and sends any change not yet online
+  document.addEventListener("rgn-save-now", () => { save(true); flushKeepalive(); });
+  window.addEventListener("pagehide", () => { save(true); flushKeepalive(); });
 
   // put one saved state on top of another: filled-in answers and text win, nothing typed is thrown away
   const filled = (v) => (typeof v === "string" ? v.trim() !== "" : v != null && v !== false);
@@ -65,8 +71,151 @@
     old.forEach((k) => { try { mergeInto(base, JSON.parse(localStorage.getItem(k) || "{}")); } catch (e) {} });
     if (mine) mergeInto(base, mine);
     S = base;
-    if (old.length || !mine) save();
+    if (old.length || !mine) save(true);
     old.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+  }
+
+  /* ---------------- the same work on every device (v38) ----------------
+     The student's work on this unit is also kept on the server (table drafts, one row per student per unit).
+     Opening the unit combines the two copies: the newer copy wins, and anything found in only one copy is kept.
+     Changes go up a moment after typing stops, and when the page closes. Without internet the work stays on
+     this device and goes up when the connection is back. Teacher accounts keep their work on the device only. */
+  const DKEY = "unit" + PAD;
+  let DREV = 0, pushT = null, pushing = false, dirty = false, TOKEN = null, SAVEST = "", CHG = 0;
+  const syncOn = () => !!(window.RGN && WHO && WHO.role === "student" && STORE_KEY);
+  const clone = (o) => JSON.parse(JSON.stringify(o || {}));
+  const anyAns = (st, ex) => Object.values((st.ans || {})[ex] || {}).some(filled);
+  const sameAns = (a, b, ex) => {
+    const x = (a.ans || {})[ex] || {}, y = (b.ans || {})[ex] || {};
+    return [...new Set(Object.keys(x).concat(Object.keys(y)))].every((i) => String(x[i] == null ? "" : x[i]).trim() === String(y[i] == null ? "" : y[i]).trim());
+  };
+  // add to dst everything that only src has (dst keeps its own values)
+  function fillFrom(dst, src) {
+    if (!src || typeof src !== "object") return dst;
+    ["ans", "res", "first", "self", "w", "bank"].forEach((k) => (dst[k] = dst[k] || {}));
+    Object.keys(src).forEach((k) => {
+      const v = src[k];
+      if (k === "ans") Object.keys(v || {}).forEach((ex) => {
+        const A = (dst.ans[ex] = dst.ans[ex] || {});
+        Object.keys(v[ex] || {}).forEach((i) => { if (!filled(A[i]) && filled(v[ex][i])) A[i] = v[ex][i]; });
+      });
+      // a result belongs to the answers it was checked with: take it only if this copy has no answers there, or the same ones
+      else if (k === "res") Object.keys(v || {}).forEach((ex) => { if (!(ex in dst.res) && (!anyAns(dst, ex) || sameAns(dst, src, ex))) dst.res[ex] = v[ex]; });
+      else if (k === "first" || k === "self") Object.keys(v || {}).forEach((i) => { if (!(i in dst[k])) dst[k][i] = v[i]; });
+      else if (k === "w" || k === "bank") Object.keys(v || {}).forEach((i) => { if (!filled(dst[k][i]) && filled(v[i])) dst[k][i] = v[i]; });
+      else if (k === "hl") { const have = new Set((dst.hl || []).map((h) => h.id)); dst.hl = (dst.hl || []).concat((v || []).filter((h) => h && !have.has(h.id))); }
+      else if (k === "unsent") Object.keys(v || {}).forEach((i) => { dst.unsent = dst.unsent || {}; if (!(i in dst.unsent) && !(dst.res && dst.res[i])) dst.unsent[i] = v[i]; });
+      else if (!(k in dst) && v != null) dst[k] = v;
+    });
+    return dst;
+  }
+  function combine(a, b) {
+    const newer = (+(a && a.t) || 0) >= (+(b && b.t) || 0) ? a : b, older = newer === a ? b : a;
+    return fillFrom(Object.assign(BLANK(), clone(newer)), older);
+  }
+  function paintSave() {
+    const el = document.getElementById("savest");
+    if (!el) return;
+    if (!syncOn()) { el.textContent = ""; return; }
+    const T = { saving: ["Saving…", "Saving your work online"], ok: ["Saved ✓", "Your work is saved online, so it also opens on your other devices."], local: ["Saved on this device", "No connection right now. Your work is safe on this device and goes online when the connection is back."] }[SAVEST];
+    el.textContent = T ? T[0] : ""; el.title = T ? T[1] : ""; el.className = "savest " + (SAVEST || "");
+  }
+  function setSave(k) { SAVEST = k; paintSave(); }
+  function queuePush(delay) {
+    if (!syncOn()) return;
+    dirty = true; CHG++; if (SAVEST !== "local") setSave("saving");
+    clearTimeout(pushT); pushT = setTimeout(push, delay == null ? 1500 : delay);
+  }
+  async function token() {
+    try { const { data } = await RGN.sb.auth.getSession(); TOKEN = data && data.session ? data.session.access_token : TOKEN; } catch (e) {}
+    return TOKEN;
+  }
+  // read the server copy and combine it with this one; true when this device's work changed
+  async function pull() {
+    const { data, error } = await RGN.sb.from("drafts").select("data, rev").eq("student_id", WHO.user.id).eq("key", DKEY).maybeSingle();
+    if (error) throw error;
+    if (!data) { DREV = 0; return false; }
+    if (data.rev === DREV) return false;
+    DREV = data.rev;
+    const before = JSON.stringify(S);
+    S = combine(S, data.data || {});
+    const changed = JSON.stringify(S) !== before;
+    if (changed) save(true);
+    if (JSON.stringify(S) !== JSON.stringify(Object.assign(BLANK(), data.data || {}))) dirty = true;   // this device has work the server does not
+    return changed;
+  }
+  // show work that came in from another device: the box being typed in is never touched
+  function showPulled() {
+    if (!U) return;
+    if (window.RGNFresh && RGNFresh.busy()) { syncFields(); paintUnsent(); updateProgress(); return; }
+    const y = window.scrollY; RX = null; route(); window.scrollTo(0, y);
+  }
+  async function push() {
+    if (!syncOn() || !dirty) return;
+    if (pushing) { clearTimeout(pushT); pushT = setTimeout(push, 800); return; }
+    pushing = true; const sent = CHG; setSave("saving");
+    try {
+      if (navigator.onLine === false) throw new Error("offline");
+      for (let i = 0; i < 4; i++) {
+        const { data, error } = await RGN.sb.rpc("save_draft", { p_key: DKEY, p_data: S, p_rev: DREV });
+        if (error) throw error;
+        if (data > 0) { DREV = data; break; }
+        // another device saved first: take its work in, then save the combined copy
+        if (await pull()) showPulled();
+        if (i === 3) throw new Error("busy");
+      }
+      if (CHG === sent) dirty = false;   // changes made while saving go up next time
+      setSave(dirty ? "saving" : "ok");
+    } catch (e) { setSave("local"); }
+    pushing = false;
+    if (dirty) { clearTimeout(pushT); pushT = setTimeout(push, SAVEST === "local" ? 20000 : 1500); }
+  }
+  // the page is closing: send the last changes even if the page is gone before the answer comes back
+  function flushKeepalive() {
+    if (!syncOn() || !dirty || !TOKEN) return;
+    try {
+      const body = JSON.stringify({ p_key: DKEY, p_data: S, p_rev: DREV });
+      if (body.length > 60000) return;
+      fetch(CFG.supabaseUrl + "/rest/v1/rpc/save_draft", { method: "POST", keepalive: true, body,
+        headers: { apikey: CFG.supabaseKey, Authorization: "Bearer " + TOKEN, "Content-Type": "application/json" } }).catch(() => {});
+      DREV = -2;   // unknown now: the next save reads the server copy first
+    } catch (e) {}
+  }
+  window.addEventListener("online", () => { if (dirty) queuePush(300); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && dirty) { clearTimeout(pushT); push(); } });
+  // work sent from another device before v38 (exercise answers and results, writing) is filled in from the teacher's records
+  function fillFromRecords(atts, wrows) {
+    const by = {};
+    (atts || []).forEach((x) => { (by[x.ex] = by[x.ex] || []).push(x); });
+    let changed = false;
+    Object.keys(by).forEach((ex) => {
+      const list = by[ex], last = list[list.length - 1], firstA = list.find((x) => x.total > 0);
+      if (!anyAns(S, ex) && !S.res[ex] && last && last.responses && Object.keys(last.responses).length) {
+        S.ans[ex] = Object.assign({}, last.responses);
+        if (last.total > 0) S.res[ex] = { items: last.results || {}, score: last.score, total: last.total };
+        changed = true;
+      }
+      if (!S.first[ex] && firstA) { S.first[ex] = { score: firstA.score, total: firstA.total, at: Date.parse(firstA.created_at) || Date.now() }; changed = true; }
+    });
+    Object.values(wrows || {}).forEach((r) => {
+      const f = r.task === "task1" ? "task1" : "essay";
+      if (r.body && !filled(S.w[f])) { S.w[f] = r.body; changed = true; }
+    });
+    return changed;
+  }
+  async function syncOnOpen() {
+    if (!syncOn()) return;
+    token();
+    const work = (async () => {
+      const before = JSON.stringify(S);
+      await pull();
+      const { data } = await RGN.sb.from("attempts").select("ex, responses, results, score, total, created_at").eq("unit", UNO).eq("student_id", WHO.user.id).order("created_at");
+      if (fillFromRecords(data, WROWS)) dirty = true;
+      if (JSON.stringify(S) !== before) save(true);
+      if (dirty) queuePush(200); else setSave("ok");
+    })();
+    // a slow connection must not hold the page: after 5 seconds it opens with this device's copy
+    await Promise.race([work.catch(() => { dirty = true; setSave("local"); queuePush(20000); }), new Promise((r) => setTimeout(r, 5000))]);
   }
   const ans = (ex) => (S.ans[ex] = S.ans[ex] || {});
 
@@ -886,12 +1035,13 @@
     if (isStudent() && HWA) { const r = HW.req(U, HWA.sections); all = r; done = r.filter((x) => HWDONE.has(x.key)).length; }   // same count as the homework banner
     const b = $("#pbar"); if (b) b.style.width = Math.round((100 * done) / all.length) + "%";
     const t = $("#ptxt"); if (t) t.textContent = isStudent() ? `${done} / ${all.length} sent to teacher` : `${done} / ${all.length} exercises`;
+    paintSave();
   }
 
   function topBar(back, title, sub) {
     return `<header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button>${back ? `<a class="back" href="${back}" aria-label="Back">←</a>` : ""}
       <div class="ttl">${title}<small>${sub}</small></div>
-      <div class="prog"><span id="ptxt"></span><div class="bar"><i id="pbar"></i></div></div></div></header>`;
+      <div class="prog"><span class="savest" id="savest" aria-live="polite"></span><span id="ptxt"></span><div class="bar"><i id="pbar"></i></div></div></div></header>`;
   }
 
   let CURSEC = null;
@@ -1088,7 +1238,7 @@
     const bar = $("#unsentbar"); if (!bar) return;
     const list = allUnsent();
     bar.innerHTML = list.length ? `<div class="unsentbar"><b>⚠ Not sent to your teacher yet:</b> ${list.map((x) => `<a href="#s=${x.sec.id}">${esc(x.label)} · ${esc(x.sec.title)}</a>`).join(" ")}
-      <div class="msg">Typing only saves on this device. Open it and press <b>Check answers</b> (or <b>Submit to teacher</b> for writing).</div></div>` : "";
+      <div class="msg">Your answers are saved, but your teacher only receives them when you press <b>Check answers</b> (or <b>Submit to teacher</b> for writing).</div></div>` : "";
   }
   window.addEventListener("beforeunload", (e) => { if (U && allUnsent().length) { e.preventDefault(); e.returnValue = ""; } });
 
@@ -1198,6 +1348,7 @@
       } catch (e) {}
       if (HWA) HWA.sections.forEach((id) => ALLOWED.add(id));
     }
+    await syncOnOpen();
   }
 
   /* ---------- Task 1 chart: tap to open it full screen, with zoom ---------- */
@@ -1283,6 +1434,11 @@
      change shows on it (the overview, or a writing section whose submission or feedback changed). */
   async function refreshFromServer() {
     if (!window.RGN || !isStudent() || !U) return;
+    try {
+      token();
+      if (await pull()) showPulled();
+      if (dirty) queuePush(300);
+    } catch (e) { if (dirty) setSave("local"); }
     const snap = () => JSON.stringify([[...HWDONE].sort(), [...SENT].sort(), WROWS, HWA && [HWA.due_at, HWA.allow_late, HWA.sections]]);
     const before = snap(), wBefore = JSON.stringify(WROWS);
     if (HWA) {
