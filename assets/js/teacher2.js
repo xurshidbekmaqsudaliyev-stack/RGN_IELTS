@@ -207,7 +207,6 @@
       <div class="t2-low">
         <a class="t2-nav${nav === "settings" ? " on" : ""}" href="#settings">${svg("settings")}<span>Settings</span></a>
         <details><summary class="t2-nav">${svg("board")}<span>Smartboard lesson</span></summary><div class="t2-lessons">${live.map((u) => `<a href="lesson.html?u=${u.no}" target="_blank" rel="noopener">Unit ${u.no} · ${esc(u.topic)} ↗</a>`).join("")}</div></details>
-        <a class="t2-nav" href="teacher.html">${svg("old")}<span>Old teacher page</span></a>
         <button class="t2-nav" data-logout style="border:0;background:none;width:100%;cursor:pointer">${svg("out")}<span>Log out</span></button>
       </div>`;
     const ttl = { today: "Today", homework: "Homework", past: "Homework", new: "New homework", students: "Students", add: "Add students", groups: "Groups", marking: "Marking", marked: "Marking", reports: "Reports", settings: "Settings" }[R.page];
