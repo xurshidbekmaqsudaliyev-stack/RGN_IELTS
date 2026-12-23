@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#FFFFFF">
+<script src="assets/js/theme.js?v=40"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Settings · RGN_IELTS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="stylesheet" href="assets/css/app.css?v=40">
+<link rel="stylesheet" href="assets/css/teacher2.css?v=40">
+<link rel="stylesheet" href="assets/css/student.css?v=40">
+</head>
+<body class="t2b s2">
+<div class="t2">
+  <nav class="t2-side" id="side" aria-label="Main menu"></nav>
+  <div style="flex:1 1 auto;min-width:0">
+    <header class="t2-top" id="top"></header>
+    <main class="t2-main" id="view"><div class="t2-loading">Loading…</div></main>
+  </div>
+</div>
+<nav class="t2-tabbar" id="tabbar" aria-label="Main menu"></nav>
+<script src="assets/js/config.js?v=40"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+<script src="assets/js/auth.js?v=40"></script>
+<script src="assets/js/fresh.js?v=40"></script>
+<script src="assets/js/shell.js?v=40"></script>
+<script src="assets/js/student.js?v=40"></script>
+<script>
+(async function () {
+  const view = document.getElementById("view");
+  if (!window.RGN) { view.innerHTML = `<div class="t2-empty">Could not load the site. Check your internet connection and refresh.</div>`; return; }
+  const who = await RGN.requireLogin();
+  if (who.role === "teacher") { location.replace("teacher2.html"); return; }
+  const { esc, PAD } = RGNS;
+  const grp = who.student && who.student.groups ? who.student.groups.name : "";
+  const head = (h) => `<div class="t2-head"><div><div class="sub">${esc(grp)}</div><h1>${h}</h1></div></div>`;
+  RGNShell.frame("settings", who, "Settings");
+  const themeBtns = () => ["light", "dark", "auto"].map((v) => `<button class="${(window.RGNTheme ? RGNTheme.get() : "auto") === v ? "on" : ""}" data-theme-set="${v}" aria-pressed="${(window.RGNTheme ? RGNTheme.get() : "auto") === v}">${v === "light" ? "☀ Light" : v === "dark" ? "☾ Dark" : "Auto"}</button>`).join("");
+  const offline = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  view.innerHTML = head("Settings") + `<div style="display:flex;flex-direction:column;gap:16px;max-width:760px">
+    <section class="t2-card t2-pad"><h2 class="t2-h">Appearance</h2>
+      <div class="s2-row"><span class="tx"><b>Light or dark</b><span>Auto follows your phone or computer.</span></span><div class="t2-seg" id="themeseg" style="min-width:260px">${themeBtns()}</div></div></section>
+    <section class="t2-card t2-pad"><h2 class="t2-h">Your account</h2>
+      <div class="s2-row"><span class="tx"><b>${esc(who.name)}</b><span>Username: ${esc(who.student ? who.student.username : "")}${grp ? " · Group: " + esc(grp) : ""}</span></span></div>
+      <div class="s2-row"><span class="tx"><b>Forgot your password?</b><span>Ask your teacher for a new login slip.</span></span></div>
+      <div class="s2-row"><span class="tx"><b>Log out</b><span>Do this on a shared computer.</span></span><button class="t2-btn" type="button" data-s2logout>Log out</button></div></section>
+    <section class="t2-card t2-pad"><h2 class="t2-h">This device</h2>
+      <div class="s2-row"><span class="tx"><b>Works offline</b><span>${offline ? "Yes. This site opens without internet on this device. Your answers are kept here and sent when the internet is back." : "Open the site once with internet, then it also works offline."}</span></span><span class="t2-chip ${offline ? "ok" : ""}">${offline ? "On" : "Not yet"}</span></div>
+      <div class="s2-row"><span class="tx"><b>Open it like an app</b><span>On a phone, use your browser’s menu and choose <b>Add to Home screen</b>.</span></span></div></section>
+    <section class="t2-card t2-pad"><h2 class="t2-h">Help</h2>
+      <div class="s2-row"><span class="tx"><b>Something wrong on the site?</b><span>Tell your teacher. You can add a screenshot.</span></span><button class="t2-btn" type="button" data-s2report>Report a problem</button></div></section>
+  </div>`;
+  view.addEventListener("click", (e) => { const b = e.target.closest("[data-theme-set]"); if (!b || !window.RGNTheme) return; RGNTheme.set(b.dataset.themeSet); document.getElementById("themeseg").innerHTML = themeBtns(); });
+})();
+</script>
+</body>
+</html>

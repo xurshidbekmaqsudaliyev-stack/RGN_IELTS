@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#FFFFFF">
+<script src="assets/js/theme.js?v=40"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Homework · RGN_IELTS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="stylesheet" href="assets/css/app.css?v=40">
+<link rel="stylesheet" href="assets/css/teacher2.css?v=40">
+<link rel="stylesheet" href="assets/css/student.css?v=40">
+</head>
+<body class="t2b s2">
+<div class="t2">
+  <nav class="t2-side" id="side" aria-label="Main menu"></nav>
+  <div style="flex:1 1 auto;min-width:0">
+    <header class="t2-top" id="top"></header>
+    <main class="t2-main" id="view"><div class="t2-loading">Loading…</div></main>
+  </div>
+</div>
+<nav class="t2-tabbar" id="tabbar" aria-label="Main menu"></nav>
+<script src="assets/js/config.js?v=40"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+<script src="assets/js/auth.js?v=40"></script>
+<script src="assets/js/fresh.js?v=40"></script>
+<script src="assets/js/hw.js?v=40"></script>
+<script src="assets/js/shell.js?v=40"></script>
+<script src="assets/js/student.js?v=40"></script>
+<script>
+(async function () {
+  const view = document.getElementById("view");
+  if (!window.RGN) { view.innerHTML = `<div class="t2-empty">Could not load the site. Check your internet connection and refresh.</div>`; return; }
+  const who = await RGN.requireLogin();
+  if (who.role === "teacher") { location.replace("teacher2.html#homework"); return; }
+  const IDX = await fetch(`data/units/index.json?v=${window.RGN_DV || ""}`).then((r) => r.json());
+  const { esc } = RGNS;
+  RGNShell.frame("homework", who, "Homework");
+  const offKey = "rgn:off:hw2:" + who.user.id;
+  let items = null, tab = location.hash === "#archive" ? "archive" : "current";
+
+  function render() {
+    if (!items) return;
+    const open = items.filter(RGNS.isOpen).sort((x, y) => new Date(x.a.due_at) - new Date(y.a.due_at));
+    const finishedSoon = items.filter((it) => !RGNS.isOpen(it) && !it.over);
+    const past = items.filter((it) => it.over && !RGNS.isOpen(it)).sort((x, y) => new Date(y.a.due_at) - new Date(x.a.due_at));
+    const cur = open.concat(finishedSoon);
+    const dn = past.filter(RGNS.isFinished), missed = past.length - dn.length, sc = dn.filter((it) => it.pct != null);
+    const avg = sc.length ? Math.round(sc.reduce((s, it) => s + it.pct, 0) / sc.length) : null;
+    const months = []; past.forEach((it) => { const k = new Date(it.a.due_at).toLocaleDateString("en-GB", { month: "long", year: "numeric" }); let m = months.find((x) => x.k === k); if (!m) months.push((m = { k, list: [] })); m.list.push(it); });
+    const row = (it) => `<div class="s2-arow"><span class="t">${esc(it.title)}<small>Due ${esc(HW.fmtDue(it.a.due_at))}</small></span>${RGNS.chip(it, true)}<span class="sc">${it.pct != null ? it.pct + "%" : "–"}</span><a class="t2-btn" href="${it.href}">Review</a></div>`;
+    view.innerHTML = `<div class="t2-head"><div><div class="sub">${esc(who.student && who.student.groups ? who.student.groups.name : "")}</div><h1>Homework</h1></div></div>
+      <nav class="t2-seg" aria-label="Homework" style="max-width:420px;margin-bottom:18px"><button class="${tab === "current" ? "on" : ""}" data-tab="current" aria-pressed="${tab === "current"}">Current · ${cur.length}</button><button class="${tab === "archive" ? "on" : ""}" data-tab="archive" aria-pressed="${tab === "archive"}">Archive · ${past.length}</button></nav>
+      ${tab === "current" ? (cur.length ? `<div class="s2-hw">${cur.map(RGNS.card).join("")}</div>` : `<div class="t2-card t2-empty">No homework to do right now. Well done!</div>`)
+        : past.length ? `<p style="margin:0 0 4px;font-size:15px"><b>${dn.length} done</b>${missed ? ` · <b>${missed} missed</b>` : ""}${avg != null ? ` · average <b>${avg}%</b>` : ""}.</p>
+          <p class="t2-muted" style="margin:0 0 16px">Review any homework to practise again. It won’t change your score or rank.</p>
+          <div style="display:flex;flex-direction:column;gap:12px">${months.map((m, i) => `<details class="t2-card t2-pad s2-arch"${i === 0 ? " open" : ""}><summary><span>${esc(m.k)}</span><span class="c">${m.list.length} homework</span></summary>${m.list.map(row).join("")}</details>`).join("")}</div>`
+        : `<div class="t2-card t2-empty">Homework you have finished, or whose deadline has passed, will be kept here.</div>`}`;
+    RGNShell.setCount(open.length);
+  }
+  view.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tab]"); if (!b) return;
+    tab = b.dataset.tab; history.replaceState(null, "", tab === "archive" ? "#archive" : location.pathname + location.search); render();
+  });
+  async function load() {
+    const r = await RGNS.homework(who, IDX);
+    if (r.error) {
+      if (items) return;
+      let h = null; try { h = localStorage.getItem(offKey); } catch (e) {}
+      view.innerHTML = h || `<div class="t2-card t2-empty">Could not load your homework. Check your internet connection.</div>`;
+      return;
+    }
+    items = r.items; render();
+    try { localStorage.setItem(offKey, view.innerHTML); } catch (e) {}
+  }
+  await load();
+  if (window.RGNFresh) RGNFresh.onReturn(load);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#FFFFFF">
+<script src="assets/js/theme.js?v=40"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Class rank · RGN_IELTS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="stylesheet" href="assets/css/app.css?v=40">
+<link rel="stylesheet" href="assets/css/teacher2.css?v=40">
+<link rel="stylesheet" href="assets/css/student.css?v=40">
+</head>
+<body class="t2b s2">
+<div class="t2">
+  <nav class="t2-side" id="side" aria-label="Main menu"></nav>
+  <div style="flex:1 1 auto;min-width:0">
+    <header class="t2-top" id="top"></header>
+    <main class="t2-main" id="view"><div class="t2-loading">Loading…</div></main>
+  </div>
+</div>
+<nav class="t2-tabbar" id="tabbar" aria-label="Main menu"></nav>
+<script src="assets/js/config.js?v=40"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+<script src="assets/js/auth.js?v=40"></script>
+<script src="assets/js/fresh.js?v=40"></script>
+<script src="assets/js/hw.js?v=40"></script>
+<script src="assets/js/shell.js?v=40"></script>
+<script src="assets/js/student.js?v=40"></script>
+<script>
+(async function () {
+  const view = document.getElementById("view");
+  if (!window.RGN) { view.innerHTML = `<div class="t2-empty">Could not load the site. Check your internet connection and refresh.</div>`; return; }
+  const who = await RGN.requireLogin();
+  if (who.role === "teacher") { location.replace("teacher2.html#today"); return; }
+  const { esc } = RGNS;
+  RGNShell.frame("rank", who, "Class rank");
+  const grp = who.student && who.student.groups ? who.student.groups.name : "";
+  const offKey = "rgn:off:rank2:" + who.user.id;
+  let tab = location.hash === "#all" ? "all" : "week";
+  const fmt = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+  async function render() {
+    let body = "";
+    if (tab === "week") {
+      const [w, l] = await Promise.all([RGN.sb.rpc("weekly_rank", { p_weeks_ago: 0 }), RGN.sb.rpc("weekly_rank", { p_weeks_ago: 1 })]);
+      if (w.error) throw w.error;
+      if (!w.data || !w.data.length) body = `<div class="t2-card t2-empty">Your teacher has turned the class rank off for now.</div>`;
+      else {
+        const s = new Date(w.data[0].week_start), e = new Date(new Date(w.data[0].week_end).getTime() - 864e5), max = Math.max(1, ...w.data.map((x) => x.points));
+        const sun = new Date().getDay() === 0;
+        const on = w.data.filter((x) => x.points > 0), off = w.data.filter((x) => !x.points);   // 0 points: no place yet
+        const win = !l.error && l.data && l.data.length && l.data[0].points > 0 ? l.data.filter((x) => x.rank === 1) : [];
+        body = `<p class="t2-muted" style="font-size:14px;margin:0 0 14px">${esc(grp)} · ${fmt(s)}–${fmt(e)}. A new week starts <b style="color:var(--ink)">${sun ? "tonight" : "on Monday"} at 00:00</b>. Everyone starts again from 0.</p>
+          <section class="t2-card t2-pad">${on.length ? `<ol class="s2-rk s2-rtable">${on.map((x) => `<li class="${x.is_me ? "me" : ""}"><span class="r">${x.rank === 1 ? "🥇" : x.rank === 2 ? "🥈" : x.rank === 3 ? "🥉" : x.rank}</span>
+            <span class="nm" style="white-space:normal">${x.is_me ? "You · " : ""}${esc(x.name)}<span class="s2-rbar" style="display:block"><i style="width:${Math.round((100 * x.points) / max)}%"></i></span></span><span class="pt">${x.points} pts</span></li>`).join("")}</ol>` : `<p class="t2-muted" style="margin:0">Nobody has points yet this week. Be the first!</p>`}
+            ${off.length ? `<div class="s2-notyet"><h3>Not started yet this week</h3><ol class="s2-rk s2-rtable">${off.map((x) => `<li class="${x.is_me ? "me" : ""}"><span class="r">–</span><span class="nm" style="white-space:normal">${x.is_me ? "You · " : ""}${esc(x.name)}</span><span class="pt t2-muted">0 pts</span></li>`).join("")}</ol></div>` : ""}</section>
+          <section class="t2-card t2-pad" style="margin-top:16px"><p style="margin:0 0 8px;line-height:1.5"><b>How to earn points:</b> finish homework this week. Each exercise gives up to 10 points for your <b>first try</b> (a higher score earns more), and each essay you send gives 10 points. Late work earns half.</p>
+            ${win.length ? `<div class="s2-win"><span class="ic">🏆</span><span>Last week’s winner${win.length > 1 ? "s" : ""}: <b>${win.map((x) => esc(x.name)).join(", ")}</b> (${win[0].points} pts)</span></div>` : ""}</section>`;
+      }
+    } else {
+      const { data, error } = await RGN.sb.rpc("class_rank");
+      if (error) throw error;
+      body = !data || !data.length || !data[0].total ? `<div class="t2-card t2-empty">The rank starts when your teacher sets the first homework.</div>`
+        : `<p class="t2-muted" style="font-size:14px;margin:0 0 14px">${esc(grp)} · since the first homework. Points = homework done × your average first-try score.</p>
+          <section class="t2-card t2-pad"><ol class="s2-rk s2-rtable">${data.map((x) => `<li class="${x.is_me ? "me" : ""}"><span class="r">${x.rank}</span><span class="nm" style="white-space:normal">${x.is_me ? "You · " : ""}${esc(x.name)}<span class="s2-rbar" style="display:block"><i style="width:${x.points}%"></i></span></span><span class="pt">${x.points} pts</span></li>`).join("")}</ol></section>`;
+    }
+    view.innerHTML = `<div class="t2-head"><div><div class="sub">${esc(grp)}</div><h1>Class rank</h1></div></div>
+      <nav class="t2-seg" aria-label="Rank" style="max-width:360px;margin-bottom:14px"><button class="${tab === "week" ? "on" : ""}" data-tab="week" aria-pressed="${tab === "week"}">This week</button><button class="${tab === "all" ? "on" : ""}" data-tab="all" aria-pressed="${tab === "all"}">All time</button></nav>${body}`;
+    try { localStorage.setItem(offKey + ":" + tab, view.innerHTML); } catch (e) {}
+  }
+  async function load() {
+    try { await render(); }
+    catch (e) { let h = null; try { h = localStorage.getItem(offKey + ":" + tab); } catch (x) {} view.innerHTML = h || `<div class="t2-card t2-empty">Could not load the class rank. Check your internet connection.</div>`; }
+  }
+  view.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (!b) return; tab = b.dataset.tab; history.replaceState(null, "", tab === "all" ? "#all" : location.pathname); load(); });
+  await load();
+  if (window.RGNFresh) RGNFresh.onReturn(load);
+})();
+</script>
+</body>
+</html>

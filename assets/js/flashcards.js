@@ -92,6 +92,7 @@
   (async () => {
     if (!window.RGN) { box.innerHTML = `<div class="loading">Could not load. Check your internet connection.</div>`; return; }
     who = await RGN.requireLogin();
+    if (window.RGNShell) RGNShell.workSide("words", who);
     try { U = await fetch(`data/units/unit${PAD}.json?v=${window.RGN_DV || ""}`).then((r) => { if (!r.ok) throw 0; return r.json(); }); }
     catch (e) { box.innerHTML = `<div class="loading">Unit ${UNO} is not available yet. <a href="./">Back</a></div>`; return; }
     if (U.colors && U.colors.acc && window.RGNTheme) window.RGNTheme.unitColors({ acc: U.colors.acc });

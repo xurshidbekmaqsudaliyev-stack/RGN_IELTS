@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#FFFFFF">
+<script src="assets/js/theme.js?v=40"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Units · RGN_IELTS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="stylesheet" href="assets/css/app.css?v=40">
+<link rel="stylesheet" href="assets/css/teacher2.css?v=40">
+<link rel="stylesheet" href="assets/css/student.css?v=40">
+</head>
+<body class="t2b s2">
+<div class="t2">
+  <nav class="t2-side" id="side" aria-label="Main menu"></nav>
+  <div style="flex:1 1 auto;min-width:0">
+    <header class="t2-top" id="top"></header>
+    <main class="t2-main" id="view"><div class="t2-loading">Loading…</div></main>
+  </div>
+</div>
+<nav class="t2-tabbar" id="tabbar" aria-label="Main menu"></nav>
+<script src="assets/js/config.js?v=40"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+<script src="assets/js/auth.js?v=40"></script>
+<script src="assets/js/fresh.js?v=40"></script>
+<script src="assets/js/shell.js?v=40"></script>
+<script src="assets/js/student.js?v=40"></script>
+<script>
+(async function () {
+  const view = document.getElementById("view");
+  if (!window.RGN) { view.innerHTML = `<div class="t2-empty">Could not load the site. Check your internet connection and refresh.</div>`; return; }
+  const who = await RGN.requireLogin();
+  if (who.role === "teacher") { location.replace("teacher2.html"); return; }
+  const { esc, PAD } = RGNS;
+  const grp = who.student && who.student.groups ? who.student.groups.name : "";
+  const head = (h) => `<div class="t2-head"><div><div class="sub">${esc(grp)}</div><h1>${h}</h1></div></div>`;
+  RGNShell.frame("units", who, "Units");
+  const IDX = await fetch(`data/units/index.json?v=${window.RGN_DV || ""}`).then((r) => r.json());
+  view.innerHTML = head("Units") + `<p class="t2-muted" style="font-size:14px;margin:0 0 16px">Each unit has vocabulary, language chunks, reading, writing and speaking. Sections your teacher set as homework are marked HW inside the unit.</p>
+    <div class="s2-ulist">${IDX.units.map((u) => { const on = IDX.live.includes(u.no); return on
+      ? `<a class="s2-ucard" href="unit.html?u=${u.no}"><span class="num" style="background:${RGNTheme.fill(u.acc)}">${PAD(u.no)}</span><span class="tx"><b>${esc(u.topic)}</b><span>Unit ${u.no} · open</span></span></a>`
+      : `<div class="s2-ucard off" aria-disabled="true"><span class="num" style="background:var(--panel);color:var(--muted);border:1px solid var(--line2)">${PAD(u.no)}</span><span class="tx"><b>${esc(u.topic)}</b><span>Coming soon</span></span></div>`; }).join("")}</div>`;
+})();
+</script>
+</body>
+</html>

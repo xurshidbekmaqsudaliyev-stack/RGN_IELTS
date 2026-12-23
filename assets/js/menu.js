@@ -16,7 +16,7 @@
     <nav class="mdrawer" aria-label="Units" aria-hidden="true">
       <div class="mhead"><a href="./" class="mbrand">RGN_IELTS<small>IELTS Lexical Resource</small></a>
         <button class="mclose" aria-label="Close menu">✕</button></div>
-      <a class="mhome" href="./">⌂ Home</a><div class="macct"></div>
+      <a class="mhome" href="./">⌂ Home</a><a class="mhome" href="homework.html">📝 Homework</a><a class="mhome" href="words.html">🃏 Words &amp; chunks</a><a class="mhome" href="rank.html">🏆 Class rank</a><a class="mhome" href="settings.html">⚙ Settings</a><div class="macct"></div>
       <div class="mpart">Units</div><div class="mlist">Loading…</div>
       <div class="mtheme"><div class="lab">Appearance</div><div class="tseg">
         <button data-theme-set="light">☀ Light</button><button data-theme-set="dark">☾ Dark</button><button data-theme-set="auto">Auto</button></div></div></nav>`;

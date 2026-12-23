@@ -1146,6 +1146,8 @@
     const s = list[i], prev = list[i - 1], next = list[i + 1];
     CURSEC = s; window.RGN_PAGECTX = { unit: UNO, section: s.id, title: `Unit ${U.no} · ${String(s.num).padStart(2, "0")} ${s.title}` };
     document.title = `${s.title} · Unit ${U.no} · RGN_IELTS`;
+    // "Continue where you stopped" on the student menu
+    if (window.RGNShell && WHO && WHO.role === "student") RGNShell.setLast(`unit.html?u=${UNO}${HWA ? "&hw=" + HWA.id : ""}#s=${s.id}`, `Unit ${U.no} · ${s.title}`, WHO);
     let body = "";
     if (s.vocab) body += vocabHtml(s.vocab);
     if (s.chunks) body += chunksHtml(s.chunks);
@@ -1421,6 +1423,7 @@
       }
     }
     await syncOnOpen();
+    if (window.RGNShell && WHO) RGNShell.workSide("units", WHO);
   }
 
   /* ---------- Task 1 chart: tap to open it full screen, with zoom ---------- */

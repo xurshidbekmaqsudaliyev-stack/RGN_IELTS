@@ -3,80 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=39.1"></script>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="assets/js/theme.js?v=40"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Home · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/img/icon-180.png">
-<link rel="stylesheet" href="assets/css/app.css?v=39.1">
-<style>
-  .ugrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:8px 0 30px}
-  .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:var(--card);box-shadow:var(--shadow)}
-  .ucard .num{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:800}
-  .ucard .t{font-weight:700}
-  .ucard .s{font-size:12.5px;color:var(--muted)}
-  .ucard.off{opacity:.55;box-shadow:none;pointer-events:none}
-  .panel{border:1px solid var(--line);border-radius:18px;padding:18px;margin:16px 0;background:var(--card);box-shadow:var(--shadow)}
-  .panel h2{margin:0 0 4px;font-size:20px;display:flex;align-items:center;gap:10px}
-  .panel h2 .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--acc-soft);font-size:18px}
-  .panel .sub{margin:0 0 12px;color:var(--muted);font-size:14px}
-  .fgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
-  .rank{width:100%;border-collapse:collapse;font-size:15px;table-layout:fixed}
-  .rank td{padding:10px 8px;border-bottom:1px solid var(--line)}
-  .rank td.r{width:36px;padding-left:2px;padding-right:2px;font-weight:800;font-size:17px;text-align:center}
-  .rank tr.me td{background:var(--acc-soft);font-weight:700}
-  .rank td.nm .who{line-height:1.3}
-  .rank td.nm .rb{margin-top:6px}
-  .rank .rb{height:8px;background:var(--line);border-radius:8px;overflow:hidden}
-  .rank .rb i{display:block;height:100%;background:var(--ok)}
-  .rank td.p{width:62px;text-align:right;font-weight:800;white-space:nowrap}.rank td.p small{font-weight:600;color:var(--muted)}
-  .ulinks{display:flex;gap:8px;margin-top:4px;font-size:12.5px}
-  .ulinks a{color:var(--sec);font-weight:700}
-  .ann{margin:16px 0 0;border-left:4px solid var(--sec)}
-  .ann.imp{border-left-color:var(--bad);background:var(--bad-soft)}
-  .ann .annb{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px;line-height:1.55;margin:8px 0 0}
-  .ann .annh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ann .annh b{font-size:15px}
-  .ann .annd{font-size:12.5px;color:var(--muted)}.ann .annh .annd{margin-left:auto}
-  .ann .annf{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
-  .ann .annok{font-size:14px;padding:8px 18px;cursor:pointer;font-family:inherit}
-  @media (min-width:900px){ .two-col{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;align-items:start} .two-col .panel{margin:16px 0 0} }
-</style>
+<link rel="stylesheet" href="assets/css/app.css?v=40">
+<link rel="stylesheet" href="assets/css/teacher2.css?v=40">
+<link rel="stylesheet" href="assets/css/student.css?v=40">
 </head>
-<body>
-<header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
-<main class="wrap" id="home"><div class="loading">Loading…</div></main>
-<script src="assets/js/config.js?v=39.1"></script>
+<body class="t2b s2">
+<div class="t2">
+  <nav class="t2-side" id="side" aria-label="Main menu"></nav>
+  <div style="flex:1 1 auto;min-width:0">
+    <header class="t2-top" id="top"></header>
+    <main class="t2-main" id="view"><div class="t2-loading">Loading…</div></main>
+  </div>
+</div>
+<nav class="t2-tabbar" id="tabbar" aria-label="Main menu"></nav>
+<script src="assets/js/config.js?v=40"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=39.1"></script>
-<script src="assets/js/fresh.js?v=39.1"></script>
-<script src="assets/js/hw.js?v=39.1"></script>
-<script src="assets/js/menu.js?v=39.1"></script>
+<script src="assets/js/auth.js?v=40"></script>
+<script src="assets/js/fresh.js?v=40"></script>
+<script src="assets/js/hw.js?v=40"></script>
+<script src="assets/js/shell.js?v=40"></script>
+<script src="assets/js/student.js?v=40"></script>
 <script>
 (async function () {
-  const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const home = document.getElementById("home");
-  if (!window.RGN) { home.innerHTML = `<div class="loading">Could not load the site. Check your internet connection and refresh.</div>`; return; }
+  const view = document.getElementById("view");
+  if (!window.RGN) { view.innerHTML = `<div class="t2-empty">Could not load the site. Check your internet connection and refresh.</div>`; return; }
   const who = await RGN.requireLogin();
   const IDX = await fetch(`data/units/index.json?v=${window.RGN_DV || ""}`).then((r) => r.json());
+  const { esc, PAD, day } = RGNS;
   const live = IDX.units.filter((u) => IDX.live.includes(u.no));
-  const foot = `<div class="foot">Designed by <b>Mr. Khurshid</b> · RGN_IELTS</div>`;
 
-  /* ---------- teacher ---------- */
+  /* ---------- teacher: a short page with links ---------- */
   if (who.role === "teacher") {
-    home.innerHTML = `<section class="hero"><div class="kick">Teacher</div><h1>Welcome back<span>.</span></h1>
-        <p>Manage groups and homework in the teacher area, or open any unit and its smartboard lesson.</p>
-        <div class="chips"><a class="chip fill" href="teacher.html">Teacher area →</a></div></section>
-      <div class="part">Units</div>
-      <div class="ugrid">${IDX.units.map((u) => { const on = IDX.live.includes(u.no); return `<div class="ucard${on ? "" : " off"}">
-        <span class="num" style="background:${RGNTheme.fill(u.acc)}">${String(u.no).padStart(2, "0")}</span><div><div class="t">${u.topic}</div>
-        ${on ? `<div class="ulinks"><a href="unit.html?u=${u.no}">Student page</a><a href="lesson.html?u=${u.no}&v=20">Smartboard lesson</a></div>` : `<div class="s">Coming soon</div>`}</div></div>`; }).join("")}</div>${foot}`;
+    document.getElementById("side").hidden = true; document.getElementById("tabbar").hidden = true;
+    view.innerHTML = `<div class="t2-head"><div><div class="sub">Teacher</div><h1 style="display:block">Welcome back</h1></div><div class="acts"><a class="t2-btn pri" href="teacher2.html">Teacher area →</a></div></div>
+      <div class="s2-ulist">${IDX.units.map((u) => { const on = IDX.live.includes(u.no); return `<div class="s2-ucard${on ? "" : " off"}"><span class="num" style="background:${RGNTheme.fill(u.acc)}">${PAD(u.no)}</span>
+        <span class="tx"><b>${esc(u.topic)}</b>${on ? `<span><a href="unit.html?u=${u.no}">Student page</a> · <a href="lesson.html?u=${u.no}">Smartboard lesson</a></span>` : `<span>Coming soon</span>`}</span></div>`; }).join("")}</div>`;
     return;
   }
 
   /* ---------- student ---------- */
+  RGNShell.frame("home", who, "Home");
   /* update notes: each shows from its start time for one week, until the student taps Got it */
   const NEWS = [
     { id: "upd38", from: "2026-12-22T07:00:00+05:00", to: "2026-12-29T07:00:00+05:00", title: "The site was updated",
@@ -87,130 +61,61 @@
       body: `<p><b>Your teacher’s feedback</b> on your essays is now right here on your homepage. Tap a marked essay to read your band and comments.</p>
       <p><b>The site now works offline.</b> After you open it once with internet, it also opens without internet. Your answers stay on your phone and are sent when the internet is back. Checking answers and sending essays still need the internet.</p>
       <p>Tip: add the site to your phone’s home screen to open it like an app.</p>` },
+    { id: "upd40", from: "2026-12-24T02:00:00+05:00", to: "2027-01-07T00:00:00+05:00", title: "Your page has a new look",
+      body: `<p>Everything is where you need it: <b>Homework</b> (with an archive of past homework), <b>Units</b>, <b>Words &amp; chunks</b> and a new <b>weekly rank</b> that starts again every Monday.</p>
+      <p>On a laptop the menu is on the left. On a phone it is at the bottom of the screen. Your answers, scores and saved work have not changed.</p>` },
   ];
   const newsSeen = (id) => { try { return localStorage.getItem("rgn:news:" + id) === "1"; } catch (e) { return false; } };
   function news() {
     const now = Date.now();
     const n = NEWS.filter((x) => now >= Date.parse(x.from) && now < Date.parse(x.to) && !newsSeen(x.id)).pop();
     if (!n) return "";
-    return `<div class="panel" id="news" data-id="${n.id}" role="status" style="border-left:4px solid var(--acc);background:var(--acc-soft)">
-      <h2><span class="ic">🆕</span>${n.title}</h2>${n.body}
-      <button class="chip fill" type="button" id="newsok" style="margin-top:6px;font-size:14px;padding:8px 18px;cursor:pointer;font-family:inherit">Got it</button></div>`;
+    // a one-line note: the details open on tap, so homework stays at the top of the screen
+    return `<section class="s2-news" id="news" data-id="${n.id}" role="status"><details><summary><span class="ttl">🆕 <b>${n.title}</b></span><span class="more">Read more</span></summary><div class="nbody">${n.body}</div></details>
+      <button class="s2-newsok" type="button" id="newsok">Got it</button></section>`;
   }
-  home.addEventListener("click", (e) => {
+  view.addEventListener("click", (e) => {
     const ok = e.target.closest("[data-annok]");
     if (ok) {
-      const card = ok.closest(".ann"); if (card) card.remove();
-      const box = document.getElementById("ann"); if (box) box.dataset.h = box.innerHTML;
+      const card = ok.closest(".s2-imp"); if (card) card.remove();
+      const box = document.getElementById("imp"); if (box) box.dataset.h = box.innerHTML;
       RGN.sb.rpc("mark_seen", { p_id: ok.dataset.annok, p_ack: true });
       return;
     }
     if (!e.target.closest("#newsok")) return;
     const nb = document.getElementById("news");
     try { localStorage.setItem("rgn:news:" + (nb ? nb.dataset.id : ""), "1"); } catch (x) {}
-    const n = document.getElementById("news"); if (n) n.remove();
+    if (nb) nb.remove();
   });
-  const first = String(who.name || "").split(/\s+/)[0];
-  home.innerHTML = `<section class="hero"><div class="kick">${esc(who.student && who.student.groups ? who.student.groups.name : "")}</div><h1>Hello, ${esc(first)}<span>.</span></h1>
-      <p>Here is your homework, your flashcards and your class rank.</p></section>
+
+  const now = new Date(), first = String(who.name || "").split(/\s+/)[0];
+  const last = RGNShell.LS.get("rgn:last:" + who.user.id, null);
+  view.innerHTML = `<div class="t2-head" style="display:flex"><div><div class="sub">${esc(now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }))}${who.student && who.student.groups ? " · " + esc(who.student.groups.name) : ""}</div>
+      <h1 style="display:block">Hi, ${esc(first)}</h1><div class="t2-muted" id="hwline" style="font-size:14px;margin-top:4px"></div></div></div>
+    ${last && last.href ? `<a class="t2-new s2-cont s2-ph-only" href="${esc(last.href)}" style="margin-bottom:16px"><b>${RGNShell.svg("play", 14)}Continue where you stopped</b><small>${esc(last.title || "")}</small></a>` : ""}
     ${news()}
-    <div id="ann" aria-live="polite"></div>
-    <div id="fb"></div>
-    <div class="two-col">
-      <div class="panel"><h2><span class="ic">📝</span>Current homework</h2><p class="sub">Finish each one before its deadline.</p><div id="hw"><p class="msg">Loading…</p></div></div>
-      <div class="panel"><h2><span class="ic">🏆</span>Class rank</h2><p class="sub">Ranked by points: homework done × average score.</p><div id="rank"><p class="msg">Loading…</p></div></div>
+    <div id="imp"></div>
+    <div class="s2-grid">
+      <div class="s2-col">
+        <section><div class="s2-sec"><h2>Homework</h2><a href="homework.html#archive" id="archlink"></a></div><div id="hw"><div class="t2-loading">Loading…</div></div></section>
+        <section class="s2-ph-hide"><div class="s2-sec"><h2>Units</h2><a href="units.html">All units →</a></div>
+          <div class="s2-units">${live.map((u) => `<a class="s2-unit" href="unit.html?u=${u.no}"><span class="k" style="color:${RGNTheme.fill(u.acc)}">UNIT ${u.no}</span><span class="n">${esc(u.topic)}</span></a>`).join("")}</div></section>
+      </div>
+      <div class="s2-col">
+        <section class="t2-card t2-pad" id="rankcard" hidden></section>
+        <section class="t2-card t2-pad s2-fromcard" id="fromcard" hidden><div class="s2-sec"><h2>From Mr. Khurshid</h2></div><div class="s2-from" id="from"></div></section>
+        <section class="t2-card t2-pad"><div class="s2-words"><span class="ic">🃏</span><span class="tx"><b>Words &amp; chunks</b><span id="wordsline">Flashcards for every unit</span></span><a class="t2-btn" href="words.html">Review</a></div></section>
+      </div>
     </div>
-    <div class="panel"><h2><span class="ic">🃏</span>Flashcards</h2><p class="sub">Revise the words and chunks of each unit. Tap a card to flip it.</p>
-      <div class="fgrid">${live.map((u) => `<a class="ucard" href="flashcards.html?u=${u.no}"><span class="num" style="background:${RGNTheme.fill(u.acc)}">${String(u.no).padStart(2, "0")}</span><div><div class="t">${esc(u.topic)}</div><div class="s">Words &amp; chunks</div></div></a>`).join("")}</div></div>
-    <p class="msg" style="text-align:center;margin-top:18px">All units are in the ☰ menu at the top left.</p>${foot}`;
+    <p class="t2-muted" style="text-align:center;margin-top:28px">Designed by <b>Mr. Khurshid</b> · RGN_IELTS</p>`;
 
-  // homework and class rank: drawn now, and again whenever the student comes back to the page
-  async function drawLists() {
-  const since = new Date(Date.now() - 21 * 864e5).toISOString();
-  const { data: list, error: le } = await RGN.sb.from("assignments").select("*").gte("due_at", since).order("due_at");
-  const drawn = !!document.getElementById("hw").dataset.h;
-  if (le && drawn) return;   // a refresh that fails keeps what is shown
-  if (le && restoreOff("hw")) { restoreOff("rank"); return; }   // offline: what this device saw last time
-  const ids = (list || []).map((a) => a.id);
-  const [at, w] = ids.length ? await Promise.all([
-    RGN.sb.from("attempts").select("assignment_id, ex, created_at").in("assignment_id", ids).eq("student_id", who.user.id),
-    RGN.sb.from("writing").select("assignment_id, task, submitted_at, marked_at, marks").in("assignment_id", ids).eq("student_id", who.user.id),
-  ]) : [{ data: [] }, { data: [] }];
-  if ((at.error || w.error) && drawn) return;
-  const cards = await Promise.all((list || []).map(async (a) => {
-    const reqs = await HW.reqsOf(a);
-    const done = new Set(); let last = null;
-    (at.data || []).filter((x) => x.assignment_id === a.id).forEach((x) => { done.add(x.ex); if (!last || x.created_at > last) last = x.created_at; });
-    (w.data || []).filter((x) => x.assignment_id === a.id && x.submitted_at).forEach((x) => { done.add("w:" + x.task); if (!last || x.submitted_at > last) last = x.submitted_at; });
-    const st = HW.status(a, reqs, done, last);
-    if (a.kind === "extra") {
-      const fs = (a.files || []).filter((f) => f.req), ic = fs.some((f) => f.type === "html") ? (a.files.some((f) => f.type === "audio") ? "🎧" : "🖥️") : "📎";
-      return { st, html: `<a class="hwcard ${st.code}" href="extra.html?hw=${a.id}"><span class="num" style="background:#2E6F73;font-size:20px">${ic}</span>
-      <div><div class="t">${esc(a.title)}</div><div class="s">Extra · ${HW.fileSummary(fs)}<br>Due ${HW.fmtDue(a.due_at)}</div></div>
-      <span class="st ${st.code}">${st.label}</span></a>` };
-    }
-    const u = IDX.units.find((x) => x.no === a.unit) || { acc: "#888", topic: "" };
-    const mk = (w.data || []).filter((x) => x.assignment_id === a.id && x.marked_at);
-    const fbk = mk.length ? `<br><span class="fbk">✍️ Feedback ready · ${mk.map((x) => `${x.task === "task1" ? "Task 1" : "Task 2"}${x.marks && x.marks.overall != null ? " Band " + Number(x.marks.overall).toFixed(1) : ""}`).join(" · ")}</span>` : "";
-    return { st, html: `<a class="hwcard ${st.code}" href="unit.html?u=${a.unit}&hw=${a.id}${mk.length ? "#s=" + (mk[0].task === "task1" ? "task1" : "writing") : ""}"><span class="num" style="background:${RGNTheme.fill(u.acc)}">${String(a.unit).padStart(2, "0")}</span>
-      <div><div class="t">Unit ${a.unit} · ${esc(u.topic)}</div><div class="s">${a.sections.map((x) => HW.short[x] || x).join(" · ")}<br>Due ${HW.fmtDue(a.due_at)}${fbk}</div></div>
-      <span class="st ${st.code}">${st.label}</span></a>` };
-  }));
-  const open = cards.filter((c) => ["new", "progress", "overdue"].includes(c.st.code));
-  const finished = cards.filter((c) => ["done", "late"].includes(c.st.code));
-  setHtml("hw", (open.length ? `<div class="hwlist">${open.map((c) => c.html).join("")}</div>` : `<p class="msg">No homework to do right now. Well done!</p>`) +
-    (finished.length ? `<div class="part" style="margin-top:18px">Finished</div><div class="hwlist">${finished.map((c) => c.html).join("")}</div>` : ""));
-
-  // class rank
-  const { data: rk, error: re } = await RGN.sb.rpc("class_rank");
-  const medal = (r) => (r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : r);
-  if (re && (document.querySelector("#rank table") || restoreOff("rank"))) return;   // keep the last good rank if a refresh fails
-  setHtml("rank", re ? `<p class="msg err">Could not load the class rank.</p>` :
-    !rk || !rk.length || !rk[0].total ? `<p class="msg">The rank starts when your teacher sets the first homework.</p>` :
-    `<table class="rank">${rk.map((r) => `<tr class="${r.is_me ? "me" : ""}"><td class="r">${medal(r.rank)}</td><td class="nm"><div class="who" title="${esc(r.name)}">${esc(r.name)}${r.is_me ? " (you)" : ""}</div><div class="rb"><i style="width:${r.points}%"></i></div></td><td class="p">${r.points} <small>pts</small></td></tr>`).join("")}</table>
-    <p class="msg" style="margin:10px 0 0">Points = homework done × your average score. Finish your homework <b>and</b> do it carefully to climb.</p>`);
-  }
-  // essays the teacher has marked in the last 30 days, newest first: "New" until the student opens the feedback
-  async function drawFeedback() {
-    const since = new Date(Date.now() - 30 * 864e5).toISOString();
-    const { data, error } = await RGN.sb.from("writing").select("id, assignment_id, unit, task, marked_at, marks").eq("student_id", who.user.id).gte("marked_at", since).order("marked_at", { ascending: false }).limit(6);
-    if (error) return;
-    const seen = (r) => { try { return localStorage.getItem("rgn:fb:" + r.id) === r.marked_at; } catch (e) { return false; } };
-    const rows = (data || []).filter((r) => r.marked_at);
-    const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-    setHtml("fb", rows.length ? `<div class="panel" style="margin-top:16px"><h2><span class="ic">✍️</span>Feedback from your teacher</h2>
-      <div class="fblist">${rows.map((r) => { const u = IDX.units.find((x) => x.no === r.unit) || { topic: "" }, o = r.marks && r.marks.overall != null ? Number(r.marks.overall).toFixed(1) : "✓";
-        return `<a class="fbitem" href="unit.html?u=${r.unit}&hw=${r.assignment_id}#s=${r.task === "task1" ? "task1" : "writing"}"><span class="b">${o === "✓" ? o : "Band " + o}</span><span><span class="t">Unit ${r.unit} · ${r.task === "task1" ? "Writing Task 1" : "Writing Task 2"}</span><br><span class="s">${esc(u.topic)} · marked ${day(r.marked_at)}</span></span>${seen(r) ? "" : `<span class="new">New</span>`}</a>`; }).join("")}</div>
-      <p class="msg" style="margin:10px 0 0">Tap one to read your teacher’s marks and comment.</p></div>` : "");
-  }
-  // announcements from the teacher, and whether this group shows the class rank
-  const annShown = new Set();
-  const annDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-  async function drawAnn() {
-    const [an, sn, gr] = await Promise.all([
-      RGN.sb.from("announcements").select("id, body, important, show_until, created_at").order("created_at", { ascending: false }),
-      RGN.sb.from("announcement_seen").select("announcement_id, acked"),
-      RGN.sb.from("groups").select("settings").eq("id", who.student ? who.student.group_id : "").maybeSingle(),
-    ]);
-    if (gr && !gr.error) {
-      const off = !!(gr.data && gr.data.settings && gr.data.settings.rank === false), rp = document.getElementById("rank");
-      if (rp) { const panel = rp.closest(".panel"); panel.hidden = off; panel.parentElement.classList.toggle("two-col", !off); }
-    }
-    if (an.error || sn.error) return;   // keep what is shown
-    const acked = new Set((sn.data || []).filter((x) => x.acked).map((x) => x.announcement_id)), seen = new Set((sn.data || []).map((x) => x.announcement_id));
-    const list = (an.data || []).filter((a) => !(a.important && acked.has(a.id))).sort((x, y) => (y.important - x.important) || (x.created_at < y.created_at ? 1 : -1)).slice(0, 6);
-    setHtml("ann", list.map((a) => a.important
-      ? `<div class="panel ann imp" role="status"><h2><span class="ic">📣</span>Important</h2><p class="annb">${esc(a.body)}</p><div class="annf"><button class="chip fill annok" type="button" data-annok="${a.id}">Got it</button><span class="annd">From your teacher · ${annDay(a.created_at)}</span></div></div>`
-      : `<div class="panel ann"><div class="annh"><span class="ic">📌</span><b>From your teacher</b><span class="annd">${annDay(a.created_at)}</span></div><p class="annb">${esc(a.body)}</p></div>`).join(""));
-    list.forEach((a) => { if (!seen.has(a.id) && !annShown.has(a.id)) { annShown.add(a.id); RGN.sb.rpc("mark_seen", { p_id: a.id, p_ack: false }); } });
-  }
+  // each part of the page is kept on this device, so the homepage still opens offline;
   // only touch the page when something changed, so nothing flickers
-  // each part of the page is also kept on this device, so the homepage still opens offline
-  const offKey = (id) => "rgn:off:home:" + who.user.id + ":" + id;
-  function setHtml(id, html) {
+  const offKey = (id) => "rgn:off:home2:" + who.user.id + ":" + id;
+  function setHtml(id, html, keep) {
     const el = document.getElementById(id); if (!el) return;
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
-    if (!/class="msg err"/.test(html)) { try { localStorage.setItem(offKey(id), html); } catch (e) {} }
+    if (keep !== false) { try { localStorage.setItem(offKey(id), html); } catch (e) {} }
   }
   function restoreOff(id) {
     let h = null; try { h = localStorage.getItem(offKey(id)); } catch (e) {}
@@ -218,9 +123,88 @@
     if (h != null && el && !el.dataset.h) { el.innerHTML = h; el.dataset.h = h; return true; }
     return false;
   }
-  if (who.offline || navigator.onLine === false) ["ann", "fb", "hw", "rank"].forEach(restoreOff);
-  await Promise.all([drawAnn().catch(() => {}), drawFeedback().catch(() => {}), drawLists()]);
-  if (window.RGNFresh) RGNFresh.onReturn(() => Promise.all([drawAnn().catch(() => {}), drawFeedback().catch(() => {}), drawLists()]));
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.hidden = !on; };
+
+  /* homework */
+  async function drawHomework() {
+    const r = await RGNS.homework(who, IDX);
+    if (r.error) { if (!document.getElementById("hw").dataset.h && !restoreOff("hw")) setHtml("hw", `<p class="t2-muted">Could not load your homework. Check your internet connection.</p>`, false); restoreOff("hwline"); restoreOff("archlink"); return; }
+    const items = r.items, open = items.filter(RGNS.isOpen).sort((x, y) => new Date(x.a.due_at) - new Date(y.a.due_at));
+    const recent = items.filter((it) => !RGNS.isOpen(it) && Date.now() - new Date(it.a.due_at).getTime() < 3 * 864e5).sort((x, y) => new Date(y.a.due_at) - new Date(x.a.due_at)).slice(0, 2);
+    const past = items.filter((it) => it.over && !RGNS.isOpen(it)), dn = past.filter(RGNS.isFinished).length, missed = past.length - dn;
+    setHtml("hw", (open.length || recent.length) ? `<div class="s2-hw">${open.concat(recent).map(RGNS.card).join("")}</div>` : `<div class="t2-card t2-empty">No homework to do right now. Well done!</div>`);
+    setHtml("hwline", open.length ? `You have <b style="color:var(--ink)">${open.length} homework</b> to finish.` : "You have no homework to finish right now.");
+    setHtml("archlink", past.length ? `Archive: ${dn} done${missed ? `, ${missed} missed` : ""} →` : "");
+    RGNShell.setCount(open.length);
+  }
+
+  /* weekly rank (hidden when the teacher turned it off) */
+  async function drawRank() {
+    const { data, error } = await RGN.sb.rpc("weekly_rank", { p_weeks_ago: 0 });
+    if (error) { if (restoreOff("rankcard")) show("rankcard", true); return; }
+    if (!data || !data.length) { setHtml("rankcard", ""); show("rankcard", false); return; }
+    const me = data.find((x) => x.is_me), sun = new Date().getDay() === 0;
+    const above = me ? data.filter((x) => x.points > me.points).sort((x, y) => x.points - y.points)[0] : null;
+    const line = !me ? "" : me.points === 0 ? "Finish homework this week to get points." : me.rank === 1 ? "You are top of the class this week!" : above ? `${above.points - me.points + 1} more to pass ${esc(above.name)}.` : "";
+    // students with 0 points get no place: they have not started this week yet
+    const top = data.filter((x) => x.points > 0).slice(0, 3), list = me && !top.includes(me) ? top.concat([me]) : top;
+    setHtml("rankcard", `<div class="s2-sec"><h2>This week’s rank</h2><span class="t2-chip">${sun ? "Resets tonight" : "New week on Monday"}</span></div>
+      ${me ? `<div class="s2-me"><span class="big">${me.points ? RGNS.ord(me.rank) : "–"}</span><span class="tx"><b>${me.points} points</b> this week.<br>${line}</span></div>` : ""}
+      ${list.length ? "" : `<p class="t2-muted" style="margin:6px 0 0;font-size:14px">Nobody has points yet this week. Be the first!</p>`}<ol class="s2-rk">${list.map((x) => `<li class="${x.is_me ? "me" : ""}"><span class="r">${x.points ? x.rank : "–"}</span><span class="nm">${x.is_me ? "You" : esc(x.name)}</span><span class="pt">${x.points} pts</span></li>`).join("")}</ol>
+      <a class="t2-link" href="rank.html" style="display:inline-block;margin-top:10px;font-weight:700;font-size:13.5px;color:var(--t2-acc-ink)">See the whole class →</a>`);
+    show("rankcard", true);
+  }
+
+  /* From Mr. Khurshid: marked essays, notes and fixed reports; important notes go to the top */
+  const annShown = new Set();
+  async function drawFrom() {
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const [wr, an, sn, rp] = await Promise.all([
+      RGN.sb.from("writing").select("id, assignment_id, unit, task, marked_at, marks").eq("student_id", who.user.id).gte("marked_at", since).order("marked_at", { ascending: false }).limit(6),
+      RGN.sb.from("announcements").select("id, body, important, show_until, created_at").order("created_at", { ascending: false }),
+      RGN.sb.from("announcement_seen").select("announcement_id, acked"),
+      RGN.sb.from("reports").select("id, unit, section, ex, status, reply, resolved_at").eq("student_id", who.user.id).eq("status", "fixed").gte("resolved_at", since).order("resolved_at", { ascending: false }).limit(3),
+    ]);
+    if (wr.error && an.error) { if (restoreOff("from")) show("fromcard", !!document.getElementById("from").innerHTML.trim()); restoreOff("imp"); return; }
+    const items = [];
+    (wr.data || []).filter((r) => r.marked_at).forEach((r) => {
+      let seen = false; try { seen = localStorage.getItem("rgn:fb:" + r.id) === r.marked_at; } catch (e) {}
+      const o = r.marks && r.marks.overall != null ? Number(r.marks.overall).toFixed(1) : "✓";
+      items.push({ at: r.marked_at, html: `<a class="s2-fi" href="unit.html?u=${r.unit}&hw=${r.assignment_id}#s=${r.task === "task1" ? "task1" : "writing"}"><span class="b">${o}</span><span class="tx"><b>Unit ${r.unit} · Writing ${r.task === "task1" ? "Task 1" : "Task 2"} is marked</b><span>${o === "✓" ? "" : "Band " + o + " · "}tap to read the marks and comment</span></span>${seen ? "" : `<span class="s2-new">New</span>`}</a>` });
+    });
+    const acked = new Set((sn.data || []).filter((x) => x.acked).map((x) => x.announcement_id)), seenA = new Set((sn.data || []).map((x) => x.announcement_id));
+    const anns = an.error || sn.error ? [] : (an.data || []).filter((a) => !(a.important && acked.has(a.id)));
+    anns.filter((a) => !a.important).forEach((a) => items.push({ at: a.created_at, html: `<div class="s2-fi"><span class="b alt">📌</span><span class="tx"><b>Note · ${day(a.created_at, false)}</b><span>${esc(a.body)}</span></span></div>` }));
+    (rp.data || []).forEach((r) => items.push({ at: r.resolved_at, html: `<div class="s2-fi"><span class="b alt">✓</span><span class="tx"><b>Your report was fixed</b><span>${r.unit ? "Unit " + r.unit + (r.ex ? " · " + esc(r.ex) : "") + " · " : ""}${r.reply ? "reply from your teacher: " + esc(r.reply) : "thank you for telling us"}</span></span></div>` }));
+    items.sort((x, y) => (x.at < y.at ? 1 : -1));
+    setHtml("from", items.slice(0, 6).map((x) => x.html).join(""));
+    show("fromcard", items.length > 0);
+    if (!an.error && !sn.error) {
+      const imp = anns.filter((a) => a.important);
+      setHtml("imp", imp.map((a) => `<section class="t2-card t2-pad s2-imp" role="status" style="margin-bottom:16px"><div class="s2-sec" style="margin:0"><h2>📣 Important</h2><span class="t2-muted">From Mr. Khurshid · ${day(a.created_at, false)}</span></div>
+        <div class="body">${esc(a.body)}</div><button class="t2-btn pri" type="button" data-annok="${a.id}">Got it</button></section>`).join(""));
+      anns.forEach((a) => { if (!seenA.has(a.id) && !annShown.has(a.id)) { annShown.add(a.id); RGN.sb.rpc("mark_seen", { p_id: a.id, p_ack: false }); } });
+    }
+  }
+
+  /* Words & chunks: how many cards are still to learn */
+  async function drawWords() {
+    let left = 0, total = 0;
+    for (const u of live) {
+      try {
+        const d = await HW.unitData(u.no);
+        const w = (d.sections[0].vocab || []).reduce((s, g) => s + g.items.length, 0), c = (d.sections[1].chunks || []).reduce((s, g) => s + g.items.length, 0);
+        const k = (m) => { try { return ((JSON.parse(localStorage.getItem(`rgn:fc:${who.user.id}:${PAD(u.no)}:${m}`) || "{}").known) || []).length; } catch (e) { return 0; } };
+        total += w + c; left += Math.max(0, w - k("words")) + Math.max(0, c - k("chunks"));
+      } catch (e) {}
+    }
+    if (total) setHtml("wordsline", left ? `${left} cards still to learn` : "You know all the cards. Great work!", false);
+  }
+
+  if (who.offline || navigator.onLine === false) { ["hw", "hwline", "archlink", "from", "imp"].forEach(restoreOff); if (restoreOff("rankcard")) show("rankcard", true); if (document.getElementById("from").innerHTML.trim()) show("fromcard", true); }
+  const all = () => Promise.all([drawHomework().catch(() => {}), drawRank().catch(() => {}), drawFrom().catch(() => {}), drawWords().catch(() => {})]);
+  await all();
+  if (window.RGNFresh) RGNFresh.onReturn(all);
 })();
 </script>
 </body>

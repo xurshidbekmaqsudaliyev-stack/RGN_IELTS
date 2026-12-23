@@ -8,11 +8,11 @@
    - Supabase (logins, homework, answers): never stored, always straight to the server.
    - Emergency off switch: set offline: false in assets/js/config.js, or publish a sw.js that only unregisters. */
 "use strict";
-const V = "39.1";
+const V = "40";
 const CORE = "rgn-core-" + V;
 const RUN = "rgn-run-1";
-const PAGES = ["index.html", "unit.html", "login.html", "flashcards.html", "extra.html"];
-const FILES = ["assets/css/app.css", "assets/js/theme.js", "assets/js/config.js", "assets/js/auth.js", "assets/js/fresh.js",
+const PAGES = ["index.html", "homework.html", "units.html", "words.html", "rank.html", "settings.html", "unit.html", "login.html", "flashcards.html", "extra.html"];
+const FILES = ["assets/css/app.css", "assets/css/teacher2.css", "assets/css/student.css", "assets/js/shell.js", "assets/js/student.js", "assets/js/report.js", "assets/js/theme.js", "assets/js/config.js", "assets/js/auth.js", "assets/js/fresh.js",
   "assets/js/hw.js", "assets/js/menu.js", "assets/js/unit.js", "assets/js/flashcards.js", "assets/js/extra.js"].map((f) => f + "?v=" + V);
 const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
 const RUN_HOSTS = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
