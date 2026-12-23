@@ -10,18 +10,39 @@
   const DOMAIN = "students.rgnielts.invalid";
   let cache = null;
 
+  /* Offline: the last account that opened the site on this device is remembered (name and role only),
+     so pages still open without internet. The data itself stays protected on the server. */
+  const WHO_KEY = "rgn-who";
+  const saveWho = (w) => { try { localStorage.setItem(WHO_KEY, JSON.stringify({ user: { id: w.user.id, email: w.user.email }, role: w.role, student: w.student, name: w.name })); } catch (e) {} };
+  const loadWho = () => { try { return JSON.parse(localStorage.getItem(WHO_KEY) || "null"); } catch (e) { return null; } };
+  const storedAuth = () => { try { const a = JSON.parse(localStorage.getItem("rgn-auth") || "null"); return a && (a.refresh_token || (a.currentSession && a.currentSession.refresh_token)) ? a : null; } catch (e) { return null; } };
+  const storedUserId = () => { const a = storedAuth(); return a ? ((a.user && a.user.id) || (a.currentSession && a.currentSession.user && a.currentSession.user.id) || null) : null; };
+
   async function me() {
     if (cache) return cache;
-    const { data } = await sb.auth.getSession();
-    const user = data && data.session ? data.session.user : null;
-    if (!user) return (cache = { user: null, role: null });
-    const [{ data: t }, { data: s }] = await Promise.all([
-      sb.from("teachers").select("user_id").eq("user_id", user.id).maybeSingle(),
-      sb.from("students").select("display_name, username, group_id, groups(name)").eq("user_id", user.id).maybeSingle(),
-    ]);
-    cache = { user, role: t ? "teacher" : s ? "student" : null, student: s || null,
-              name: t ? "Teacher" : s ? s.display_name : user.email };
-    return cache;
+    let session = null;
+    try { const { data } = await sb.auth.getSession(); session = data && data.session ? data.session : null; } catch (e) {}
+    const saved = loadWho();
+    const user = session ? session.user : null;
+    if (!user) {
+      // no internet to renew the login, but this device is still signed in: open offline
+      if (saved && saved.role && storedUserId() === saved.user.id) return (cache = Object.assign({}, saved, { offline: true }));
+      return (cache = { user: null, role: null });
+    }
+    try {
+      const [t, s] = await Promise.all([
+        sb.from("teachers").select("user_id").eq("user_id", user.id).maybeSingle(),
+        sb.from("students").select("display_name, username, group_id, groups(name)").eq("user_id", user.id).maybeSingle(),
+      ]);
+      if (t.error || s.error) throw t.error || s.error;
+      cache = { user, role: t.data ? "teacher" : s.data ? "student" : null, student: s.data || null,
+                name: t.data ? "Teacher" : s.data ? s.data.display_name : user.email };
+      if (cache.role) saveWho(cache);
+      return cache;
+    } catch (e) {
+      if (saved && saved.role && saved.user.id === user.id) return (cache = Object.assign({}, saved, { user, offline: true }));
+      return (cache = { user, role: null });
+    }
   }
 
   async function signIn(login, password) {
@@ -32,7 +53,7 @@
     if (error) throw new Error(/invalid/i.test(error.message) ? "Wrong username or password." : friendly(error));
     return me();
   }
-  async function signOut() { await sb.auth.signOut(); cache = null; }
+  async function signOut() { try { localStorage.removeItem(WHO_KEY); } catch (e) {} await sb.auth.signOut(); cache = null; }
   async function token() { const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : null; }
   async function teacherAction(body) {
     const t = await token();

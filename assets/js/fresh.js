@@ -52,6 +52,22 @@
     ".newver .nv-x{background:transparent;color:inherit;min-width:40px;opacity:.75}";
   document.head.appendChild(css);
 
+  /* ---------- offline note ---------- */
+  var off = null;
+  function paintOffline() {
+    if (navigator.onLine !== false) { if (off) { off.remove(); off = null; } return; }
+    if (off) return;
+    off = document.createElement("div");
+    off.className = "offnote"; off.setAttribute("role", "status");
+    off.textContent = /teacher/.test(location.pathname) ? "📴 You are offline" : "📴 Offline · your work is saved on this device";
+    document.body.appendChild(off);
+  }
+  css.textContent += ".offnote{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:390;max-width:calc(100% - 24px);padding:8px 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:999px;" +
+    "background:var(--warn-soft,#FFF4DB);color:var(--ink,#1B2333);border:1px solid var(--warn,#8A5A00);box-shadow:0 6px 18px rgba(0,0,0,.18);font:600 13px/1.35 var(--sans,system-ui,sans-serif);text-align:center}";
+  window.addEventListener("offline", paintOffline);
+  window.addEventListener("online", paintOffline);
+  if (document.body) paintOffline(); else document.addEventListener("DOMContentLoaded", paintOffline);
+
   document.addEventListener("visibilitychange", function () { if (!document.hidden) run(false); });
   window.addEventListener("pageshow", function (e) { if (e.persisted) run(true); });
   window.addEventListener("online", function () { run(true); });

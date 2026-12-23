@@ -456,3 +456,17 @@ main b.v:not(.legend b,.key b):hover,main u.c:not(.legend u,.key u):hover{backgr
 .flagbtn{margin-left:auto;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:6px 4px}
 .flagbtn:hover{color:var(--bad)}
 select.msel option.used{color:var(--muted)}
+
+/* teacher feedback: banner at the top of a marked writing section, and on the homepage */
+.fbban{display:flex;align-items:center;gap:14px;margin:0 0 16px;padding:12px 16px;border-radius:14px;background:var(--ok-soft);border:1px solid var(--ok-line);color:var(--ink);text-decoration:none;font-size:15px;line-height:1.35}
+.fbban .b{flex:none;min-width:64px;height:48px;padding:0 10px;border-radius:12px;background:var(--ok);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px}
+html[data-theme="dark"] .fbban .b{color:#0F1720}
+.fblist{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.fbitem{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);text-decoration:none;color:var(--ink);background:var(--card)}
+.fbitem .b{flex:none;min-width:52px;height:40px;padding:0 8px;border-radius:10px;background:var(--ok);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+html[data-theme="dark"] .fbitem .b{color:#0F1720}
+.fbitem .t{font-weight:700;font-size:14.5px}.fbitem .s{font-size:12.5px;color:var(--muted)}
+.fbitem .new{margin-left:auto;flex:none;font-size:11.5px;font-weight:800;color:#fff;background:var(--acc);border-radius:999px;padding:3px 9px}
+.hwcard .fbk{color:var(--ok);font-weight:700}
+.fbitem>span:nth-child(2){flex:1;min-width:0}
+html[data-theme="dark"] .fbitem .new{color:#0F1720}

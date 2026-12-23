@@ -54,3 +54,18 @@ window.RGN_DV = (function () { try { return (document.currentScript.src.split("?
     isDark: function () { return document.documentElement.getAttribute("data-theme") === "dark"; },
   };
 })();
+/* offline copy (sw.js): keeps the student site on the device. Emergency off switch: offline: false in config.js */
+(function () {
+  if (!("serviceWorker" in navigator) || !window.caches) return;
+  window.addEventListener("load", function () {
+    var C = window.RGN_CONFIG || {};
+    if (C.offline === false) {
+      var wipe = function () { return caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf("rgn-") === 0; }).map(function (k) { return caches.delete(k); })); }).catch(function () {}); };
+      navigator.serviceWorker.getRegistrations()
+        .then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })
+        .then(wipe).then(function () { setTimeout(wipe, 3000); }).catch(function () {});
+      return;
+    }
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+})();

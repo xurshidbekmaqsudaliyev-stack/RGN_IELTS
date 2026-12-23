@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=38"></script>
+<script src="assets/js/theme.js?v=39"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=38">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="stylesheet" href="assets/css/app.css?v=39">
 <style>
   .ugrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:8px 0 30px}
   .ucard{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;background:var(--card);box-shadow:var(--shadow)}
@@ -46,12 +48,12 @@
 <body>
 <header class="top"><div class="wrap"><button class="menu-btn" data-menu aria-label="Open the unit menu"><span></span><span></span><span></span></button><div class="ttl">RGN_IELTS<small>IELTS Academic · Lexical Resource</small></div></div></header>
 <main class="wrap" id="home"><div class="loading">Loading…</div></main>
-<script src="assets/js/config.js?v=38"></script>
+<script src="assets/js/config.js?v=39"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=38"></script>
-<script src="assets/js/fresh.js?v=38"></script>
-<script src="assets/js/hw.js?v=38"></script>
-<script src="assets/js/menu.js?v=38"></script>
+<script src="assets/js/auth.js?v=39"></script>
+<script src="assets/js/fresh.js?v=39"></script>
+<script src="assets/js/hw.js?v=39"></script>
+<script src="assets/js/menu.js?v=39"></script>
 <script>
 (async function () {
   const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -75,17 +77,24 @@
   }
 
   /* ---------- student ---------- */
-  /* update note: shows from Tue 22 Dec 07:00 Tashkent for one week, until the student taps Got it */
-  const NEWS_ID = "upd38", NEWS_FROM = Date.parse("2026-12-22T07:00:00+05:00"), NEWS_TO = Date.parse("2026-12-29T07:00:00+05:00");
-  const newsSeen = () => { try { return localStorage.getItem("rgn:news:" + NEWS_ID) === "1"; } catch (e) { return false; } };
+  /* update notes: each shows from its start time for one week, until the student taps Got it */
+  const NEWS = [
+    { id: "upd38", from: "2026-12-22T07:00:00+05:00", to: "2026-12-29T07:00:00+05:00", title: "The site was updated",
+      body: `<p>Your answers now save online. You can start homework on your phone and finish it on a laptop: your work is there when you log in.</p>
+      <p>At the top of a unit page you will see <b>Saved ✓</b>. If it says <b>Saved on this device</b>, you are offline. Your work is safe and will save online when the internet is back.</p>
+      <p>Remember: your teacher only gets your answers when you press <b>Check answers</b> (or <b>Submit to teacher</b> for writing).</p>` },
+    { id: "upd39", from: "2026-12-23T13:00:00+05:00", to: "2026-12-30T13:00:00+05:00", title: "New: feedback and offline",
+      body: `<p><b>Your teacher’s feedback</b> on your essays is now right here on your homepage. Tap a marked essay to read your band and comments.</p>
+      <p><b>The site now works offline.</b> After you open it once with internet, it also opens without internet. Your answers stay on your phone and are sent when the internet is back. Checking answers and sending essays still need the internet.</p>
+      <p>Tip: add the site to your phone’s home screen to open it like an app.</p>` },
+  ];
+  const newsSeen = (id) => { try { return localStorage.getItem("rgn:news:" + id) === "1"; } catch (e) { return false; } };
   function news() {
     const now = Date.now();
-    if (now < NEWS_FROM || now >= NEWS_TO || newsSeen()) return "";
-    return `<div class="panel" id="news" role="status" style="border-left:4px solid var(--acc);background:var(--acc-soft)">
-      <h2><span class="ic">🆕</span>The site was updated</h2>
-      <p>Your answers now save online. You can start homework on your phone and finish it on a laptop: your work is there when you log in.</p>
-      <p>At the top of a unit page you will see <b>Saved ✓</b>. If it says <b>Saved on this device</b>, you are offline. Your work is safe and will save online when the internet is back.</p>
-      <p>Remember: your teacher only gets your answers when you press <b>Check answers</b> (or <b>Submit to teacher</b> for writing).</p>
+    const n = NEWS.filter((x) => now >= Date.parse(x.from) && now < Date.parse(x.to) && !newsSeen(x.id)).pop();
+    if (!n) return "";
+    return `<div class="panel" id="news" data-id="${n.id}" role="status" style="border-left:4px solid var(--acc);background:var(--acc-soft)">
+      <h2><span class="ic">🆕</span>${n.title}</h2>${n.body}
       <button class="chip fill" type="button" id="newsok" style="margin-top:6px;font-size:14px;padding:8px 18px;cursor:pointer;font-family:inherit">Got it</button></div>`;
   }
   home.addEventListener("click", (e) => {
@@ -97,7 +106,8 @@
       return;
     }
     if (!e.target.closest("#newsok")) return;
-    try { localStorage.setItem("rgn:news:" + NEWS_ID, "1"); } catch (x) {}
+    const nb = document.getElementById("news");
+    try { localStorage.setItem("rgn:news:" + (nb ? nb.dataset.id : ""), "1"); } catch (x) {}
     const n = document.getElementById("news"); if (n) n.remove();
   });
   const first = String(who.name || "").split(/\s+/)[0];
@@ -105,6 +115,7 @@
       <p>Here is your homework, your flashcards and your class rank.</p></section>
     ${news()}
     <div id="ann" aria-live="polite"></div>
+    <div id="fb"></div>
     <div class="two-col">
       <div class="panel"><h2><span class="ic">📝</span>Current homework</h2><p class="sub">Finish each one before its deadline.</p><div id="hw"><p class="msg">Loading…</p></div></div>
       <div class="panel"><h2><span class="ic">🏆</span>Class rank</h2><p class="sub">Ranked by points: homework done × average score.</p><div id="rank"><p class="msg">Loading…</p></div></div>
@@ -119,10 +130,11 @@
   const { data: list, error: le } = await RGN.sb.from("assignments").select("*").gte("due_at", since).order("due_at");
   const drawn = !!document.getElementById("hw").dataset.h;
   if (le && drawn) return;   // a refresh that fails keeps what is shown
+  if (le && restoreOff("hw")) { restoreOff("rank"); return; }   // offline: what this device saw last time
   const ids = (list || []).map((a) => a.id);
   const [at, w] = ids.length ? await Promise.all([
     RGN.sb.from("attempts").select("assignment_id, ex, created_at").in("assignment_id", ids).eq("student_id", who.user.id),
-    RGN.sb.from("writing").select("assignment_id, task, submitted_at").in("assignment_id", ids).eq("student_id", who.user.id),
+    RGN.sb.from("writing").select("assignment_id, task, submitted_at, marked_at, marks").in("assignment_id", ids).eq("student_id", who.user.id),
   ]) : [{ data: [] }, { data: [] }];
   if ((at.error || w.error) && drawn) return;
   const cards = await Promise.all((list || []).map(async (a) => {
@@ -138,8 +150,10 @@
       <span class="st ${st.code}">${st.label}</span></a>` };
     }
     const u = IDX.units.find((x) => x.no === a.unit) || { acc: "#888", topic: "" };
-    return { st, html: `<a class="hwcard ${st.code}" href="unit.html?u=${a.unit}&hw=${a.id}"><span class="num" style="background:${RGNTheme.fill(u.acc)}">${String(a.unit).padStart(2, "0")}</span>
-      <div><div class="t">Unit ${a.unit} · ${esc(u.topic)}</div><div class="s">${a.sections.map((x) => HW.short[x] || x).join(" · ")}<br>Due ${HW.fmtDue(a.due_at)}</div></div>
+    const mk = (w.data || []).filter((x) => x.assignment_id === a.id && x.marked_at);
+    const fbk = mk.length ? `<br><span class="fbk">✍️ Feedback ready · ${mk.map((x) => `${x.task === "task1" ? "Task 1" : "Task 2"}${x.marks && x.marks.overall != null ? " Band " + Number(x.marks.overall).toFixed(1) : ""}`).join(" · ")}</span>` : "";
+    return { st, html: `<a class="hwcard ${st.code}" href="unit.html?u=${a.unit}&hw=${a.id}${mk.length ? "#s=" + (mk[0].task === "task1" ? "task1" : "writing") : ""}"><span class="num" style="background:${RGNTheme.fill(u.acc)}">${String(a.unit).padStart(2, "0")}</span>
+      <div><div class="t">Unit ${a.unit} · ${esc(u.topic)}</div><div class="s">${a.sections.map((x) => HW.short[x] || x).join(" · ")}<br>Due ${HW.fmtDue(a.due_at)}${fbk}</div></div>
       <span class="st ${st.code}">${st.label}</span></a>` };
   }));
   const open = cards.filter((c) => ["new", "progress", "overdue"].includes(c.st.code));
@@ -150,11 +164,24 @@
   // class rank
   const { data: rk, error: re } = await RGN.sb.rpc("class_rank");
   const medal = (r) => (r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : r);
-  if (re && document.querySelector("#rank table")) return;   // keep the last good rank if a refresh fails
+  if (re && (document.querySelector("#rank table") || restoreOff("rank"))) return;   // keep the last good rank if a refresh fails
   setHtml("rank", re ? `<p class="msg err">Could not load the class rank.</p>` :
     !rk || !rk.length || !rk[0].total ? `<p class="msg">The rank starts when your teacher sets the first homework.</p>` :
     `<table class="rank">${rk.map((r) => `<tr class="${r.is_me ? "me" : ""}"><td class="r">${medal(r.rank)}</td><td class="nm"><div class="who" title="${esc(r.name)}">${esc(r.name)}${r.is_me ? " (you)" : ""}</div><div class="rb"><i style="width:${r.points}%"></i></div></td><td class="p">${r.points} <small>pts</small></td></tr>`).join("")}</table>
     <p class="msg" style="margin:10px 0 0">Points = homework done × your average score. Finish your homework <b>and</b> do it carefully to climb.</p>`);
+  }
+  // essays the teacher has marked in the last 30 days, newest first: "New" until the student opens the feedback
+  async function drawFeedback() {
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const { data, error } = await RGN.sb.from("writing").select("id, assignment_id, unit, task, marked_at, marks").eq("student_id", who.user.id).gte("marked_at", since).order("marked_at", { ascending: false }).limit(6);
+    if (error) return;
+    const seen = (r) => { try { return localStorage.getItem("rgn:fb:" + r.id) === r.marked_at; } catch (e) { return false; } };
+    const rows = (data || []).filter((r) => r.marked_at);
+    const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+    setHtml("fb", rows.length ? `<div class="panel" style="margin-top:16px"><h2><span class="ic">✍️</span>Feedback from your teacher</h2>
+      <div class="fblist">${rows.map((r) => { const u = IDX.units.find((x) => x.no === r.unit) || { topic: "" }, o = r.marks && r.marks.overall != null ? Number(r.marks.overall).toFixed(1) : "✓";
+        return `<a class="fbitem" href="unit.html?u=${r.unit}&hw=${r.assignment_id}#s=${r.task === "task1" ? "task1" : "writing"}"><span class="b">${o === "✓" ? o : "Band " + o}</span><span><span class="t">Unit ${r.unit} · ${r.task === "task1" ? "Writing Task 1" : "Writing Task 2"}</span><br><span class="s">${esc(u.topic)} · marked ${day(r.marked_at)}</span></span>${seen(r) ? "" : `<span class="new">New</span>`}</a>`; }).join("")}</div>
+      <p class="msg" style="margin:10px 0 0">Tap one to read your teacher’s marks and comment.</p></div>` : "");
   }
   // announcements from the teacher, and whether this group shows the class rank
   const annShown = new Set();
@@ -178,9 +205,22 @@
     list.forEach((a) => { if (!seen.has(a.id) && !annShown.has(a.id)) { annShown.add(a.id); RGN.sb.rpc("mark_seen", { p_id: a.id, p_ack: false }); } });
   }
   // only touch the page when something changed, so nothing flickers
-  function setHtml(id, html) { const el = document.getElementById(id); if (el && el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; } }
-  await Promise.all([drawAnn().catch(() => {}), drawLists()]);
-  if (window.RGNFresh) RGNFresh.onReturn(() => Promise.all([drawAnn().catch(() => {}), drawLists()]));
+  // each part of the page is also kept on this device, so the homepage still opens offline
+  const offKey = (id) => "rgn:off:home:" + who.user.id + ":" + id;
+  function setHtml(id, html) {
+    const el = document.getElementById(id); if (!el) return;
+    if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+    if (!/class="msg err"/.test(html)) { try { localStorage.setItem(offKey(id), html); } catch (e) {} }
+  }
+  function restoreOff(id) {
+    let h = null; try { h = localStorage.getItem(offKey(id)); } catch (e) {}
+    const el = document.getElementById(id);
+    if (h != null && el && !el.dataset.h) { el.innerHTML = h; el.dataset.h = h; return true; }
+    return false;
+  }
+  if (who.offline || navigator.onLine === false) ["ann", "fb", "hw", "rank"].forEach(restoreOff);
+  await Promise.all([drawAnn().catch(() => {}), drawFeedback().catch(() => {}), drawLists()]);
+  if (window.RGNFresh) RGNFresh.onReturn(() => Promise.all([drawAnn().catch(() => {}), drawFeedback().catch(() => {}), drawLists()]));
 })();
 </script>
 </body>

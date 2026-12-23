@@ -554,11 +554,27 @@
         <div class="wcard"><div class="w"><span class="ch">${c.c}</span></div><p class="m">${c.m}</p><p class="e">${c.e}</p></div>`).join("")}`).join("")}`;
   }
 
+  // the banner scrolls to the feedback without changing the address (the address picks the section)
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-fbjump]"); if (!a) return;
+    e.preventDefault();
+    const el = document.getElementById("fb-" + a.dataset.fbjump);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, true);
+  // shown at the top of a writing section once the teacher has marked it, so feedback is not missed
+  function fbBanner(task) {
+    const row = WROWS[task];
+    if (!row || !row.marked_at || !WHO || WHO.role !== "student") return "";
+    try { localStorage.setItem("rgn:fb:" + row.id, row.marked_at); } catch (e) {}
+    const o = row.marks && row.marks.overall != null ? Number(row.marks.overall).toFixed(1) : "";
+    return `<a class="fbban" href="#fb-${task}" data-fbjump="${task}"><span class="b">${o ? `Band ${o}` : "✓"}</span><span><b>Your teacher has marked this.</b><br>See your feedback ↓</span></a>`;
+  }
+
   function writingHtml(W) {
     const f = (k, ph, rows) => `<textarea data-w="${k}" rows="${rows || 2}" placeholder="${ph || ""}">${esc(S.w[k] || "")}</textarea>`;
     const ideas = Array.from({ length: W.ideas }, (_, i) => i);
     const checks = ["3 nouns from Section 1", "3 chunks from Section 2", "2 verbs + their collocations", "1 concession (Admittedly, … / While …)", "2 adjectives / adverbs", "1 specific, well-developed example"];
-    return `<div class="task"><div class="lab">WRITING TASK 2</div>
+    return `${fbBanner("task2")}<div class="task"><div class="lab">WRITING TASK 2</div>
       <p class="small">You should spend about 40 minutes on this task. Write about the following topic:</p>
       <p class="q">${W.q}<br><br>${W.qq}</p>
       <p class="small">Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.</p></div>
@@ -586,7 +602,7 @@
     const row = WROWS[task];
     if (row && row.submitted_at) {
       const m = row.marks || {};
-      const marked = row.marked_at ? `<div class="model" style="margin-top:10px"><h4>Teacher feedback</h4>${HW.marksHtml(task, m)}${row.comment ? `<p style="font-family:var(--sans);font-size:15px;white-space:pre-wrap">${esc(row.comment)}</p>` : ""}</div>` : "";
+      const marked = row.marked_at ? `<div class="model" id="fb-${task}" style="margin-top:10px;scroll-margin-top:90px"><h4>Teacher feedback</h4>${HW.marksHtml(task, m)}${row.comment ? `<p style="font-family:var(--sans);font-size:15px;white-space:pre-wrap">${esc(row.comment)}</p>` : ""}</div>` : "";
       return `<div class="tip" data-sub="${task}">✓ <b>Submitted to your teacher</b> on ${HW.fmtDue(row.submitted_at)}${new Date(row.submitted_at) > new Date(HWA.due_at) ? " · <b>late</b>" : ""}. ${row.marked_at ? "" : "Your teacher will mark it soon."}${marked}</div>`;
     }
     return `<div class="actions" data-sub="${task}"><button class="btn" data-submit="${task}" data-field="${field}">Submit to teacher</button><span class="msg">Homework · due ${HW.fmtDue(HWA.due_at)}</span></div>`;
@@ -1012,7 +1028,7 @@
   function task1Html(T) {
     const inner = T.visual.img ? `<img src="data/units/${T.visual.img}" alt="${esc(T.label)} for Writing Task 1">` : T.visual.html;
     const vis = `<div class="svgwrap zoomable" data-zoom tabindex="0" role="button" aria-label="Open the ${esc(T.label)} full screen">${inner}<span class="zhint">⤢ Tap to enlarge</span></div>`;
-    return `<div class="task"><div class="lab">WRITING TASK 1</div><p class="small">You should spend about 20 minutes on this task.</p>
+    return `${fbBanner("task1")}<div class="task"><div class="lab">WRITING TASK 1</div><p class="small">You should spend about 20 minutes on this task.</p>
       <p class="q" style="font-size:16.5px">${T.prompt}<br>Summarise the information by selecting and reporting the main features, and make comparisons where relevant.</p>
       <p class="small">Write at least 150 words.</p>${vis}</div>
       <div class="tip"><b>Band 7 checklist:</b> ${T.tip}</div>
@@ -1315,12 +1331,14 @@
     if (!window.RGN) { app.innerHTML = `<div class="wrap loading">Could not load the site. Check your internet connection and refresh.</div>`; return new Promise(() => {}); }
     WHO = await RGN.requireLogin();
     openStore(WHO.user.id, WHO.role === "student");
+    let netFail = !!WHO.offline;
     try {
       // Opened from the menu (no homework code)? Use this unit's newest homework for the student's group,
       // so answers and writing still reach the teacher.
       let hwId = HWID;
       if (!hwId && WHO.role === "student") {
-        const { data } = await RGN.sb.from("assignments").select("id").eq("kind", "unit").eq("unit", UNO).order("created_at", { ascending: false }).limit(1);
+        const { data, error } = await RGN.sb.from("assignments").select("id").eq("kind", "unit").eq("unit", UNO).order("created_at", { ascending: false }).limit(1);
+        if (error) netFail = true;
         if (data && data[0]) hwId = data[0].id;
       }
       if (!hwId && WHO.role === "student") {
@@ -1333,20 +1351,37 @@
           RGN.sb.from("attempts").select("ex, created_at").eq("assignment_id", hwId).eq("student_id", WHO.user.id).order("created_at"),
           RGN.sb.from("writing").select("*").eq("assignment_id", hwId).eq("student_id", WHO.user.id),
         ]);
+        if (a.error || at.error || w.error) netFail = true;
         if (a.data && a.data.unit === UNO) {
           HWA = a.data;
           (at.data || []).forEach((x) => { HWDONE.add(x.ex); HWLAST = x.created_at; });
           (w.data || []).forEach((x) => { WROWS[x.task] = x; if (x.submitted_at) { HWDONE.add("w:" + x.task); if (!HWLAST || x.submitted_at > HWLAST) HWLAST = x.submitted_at; } });
         }
       }
-    } catch (e) {}
+    } catch (e) { netFail = true; }
+    let allowSecs = null;
     if (STUDENTS_SEE_HOMEWORK_ONLY && WHO.role === "student") {
       ALLOWED = new Set(U.sections.filter((s) => s.part === 2).map((s) => s.id));
       try {
-        const { data } = await RGN.sb.from("assignments").select("sections").eq("kind", "unit").eq("unit", UNO);
+        const { data, error } = await RGN.sb.from("assignments").select("sections").eq("kind", "unit").eq("unit", UNO);
+        if (error) netFail = true;
         (data || []).forEach((a) => (a.sections || []).forEach((id) => ALLOWED.add(id)));
-      } catch (e) {}
+      } catch (e) { netFail = true; }
       if (HWA) HWA.sections.forEach((id) => ALLOWED.add(id));
+      allowSecs = [...ALLOWED];
+    }
+    // offline: open with what this device saw the last time it was online
+    if (WHO.role === "student") {
+      const OK = "rgn:off:u" + PAD + ":" + WHO.user.id;
+      if (!netFail) {
+        try { localStorage.setItem(OK, JSON.stringify({ hwa: HWA, done: [...HWDONE], last: HWLAST, wrows: WROWS, allow: allowSecs })); } catch (e) {}
+      } else {
+        let o = null; try { o = JSON.parse(localStorage.getItem(OK) || "null"); } catch (e) {}
+        if (o) {
+          if (!HWA && o.hwa && (!HWID || o.hwa.id === HWID)) { HWA = o.hwa; (o.done || []).forEach((x) => HWDONE.add(x)); HWLAST = o.last || HWLAST; Object.assign(WROWS, o.wrows || {}); }
+          if (ALLOWED && o.allow) o.allow.forEach((id) => ALLOWED.add(id));
+        }
+      }
     }
     await syncOnOpen();
   }
