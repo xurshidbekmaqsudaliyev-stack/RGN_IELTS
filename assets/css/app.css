@@ -470,3 +470,13 @@ html[data-theme="dark"] .fbitem .b{color:#0F1720}
 .hwcard .fbk{color:var(--ok);font-weight:700}
 .fbitem>span:nth-child(2){flex:1;min-width:0}
 html[data-theme="dark"] .fbitem .new{color:#0F1720}
+
+/* answers table under a reading summary, notes or table (v39.1) */
+.anstab{margin-top:10px;overflow-x:auto}
+.anstab .rtable{font-size:14px}
+.anstab tr.ok td:first-child{color:var(--ok)}
+.anstab tr.bad td:first-child{color:var(--bad)}
+.anstab tr.bad td:nth-child(2){color:var(--bad)}
+.anstab .why{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.anstab .none{color:var(--muted);font-style:italic}
+.anstab .evlink{display:block;margin-top:4px}

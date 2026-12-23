@@ -8,7 +8,7 @@
    - Supabase (logins, homework, answers): never stored, always straight to the server.
    - Emergency off switch: set offline: false in assets/js/config.js, or publish a sw.js that only unregisters. */
 "use strict";
-const V = "39";
+const V = "39.1";
 const CORE = "rgn-core-" + V;
 const RUN = "rgn-run-1";
 const PAGES = ["index.html", "unit.html", "login.html", "flashcards.html", "extra.html"];

@@ -423,6 +423,13 @@
     const total = res.total || 0;
     $$(".gfb", el).forEach((x) => x.remove());
     const inline = [];
+    const groups = new Map(); // gaps in a reading summary, notes or table: one answers table under the group
+    const groupSlot = (g) => {
+      const box = g.closest(".notes"); if (!box) return null;
+      let n = box.nextElementSibling;
+      while (n && !n.classList.contains("slot")) n = n.nextElementSibling;
+      return n;
+    };
     Object.keys(items).forEach((k) => {
       const r = items[k];
       const li = $(`.it[data-item="${k}"]`, el);
@@ -456,10 +463,27 @@
       } else {
         const g = $(`.gap[data-i="${k}"]`, el);
         if (g) {
+          g.classList.remove("ok", "bad");
           g.classList.add(r.ok ? "ok" : "bad");
-          if (!r.ok) inline.push(`<b>(${k})</b> ${r.show}`);
+          const gs = groupSlot(g);
+          if (gs) { if (!groups.has(gs)) groups.set(gs, []); groups.get(gs).push([k, r, g]); }
+          else if (!r.ok) inline.push(`<b>(${k})</b> ${r.show}`);
         }
       }
+    });
+    groups.forEach((rows, gs) => {
+      const yours = (g) => {
+        const v = (g.value || "").trim();
+        if (!v) return `<span class="none">no answer</span>`;
+        if (g.tagName === "SELECT") {
+          const lb = gs.previousElementSibling && gs.previousElementSibling.classList.contains("lbox") ? gs.previousElementSibling : null;
+          const o = lb && $$("div", lb).find((d) => ($("b", d) || {}).textContent === v);
+          return esc(v) + (o ? ` (${esc(o.textContent.slice(v.length).trim())})` : "");
+        }
+        return esc(v);
+      };
+      const where = (n) => (/^[A-Z]$/.test(n) ? `Paragraph ${n}` : n);
+      gs.innerHTML = `<div class="anstab"><table class="rtable"><tr><th>Question</th><th>Your answer</th><th>Correct answer</th></tr>${rows.map(([k, r, g]) => `<tr class="${r.ok ? "ok" : "bad"}"><td><b>${k}</b> ${r.ok ? "✓" : "✗"}</td><td>${yours(g)}</td><td><b>${r.show}</b>${r.note ? `<span class="why">${where(r.note)}</span>` : ""}<span data-evrow="${k}"></span></td></tr>`).join("")}</table></div>`;
     });
     if (exId === "5") showEvidence(res);
     const pslot = $(".para + .slot", el);
@@ -570,7 +594,20 @@
     return `<a class="fbban" href="#fb-${task}" data-fbjump="${task}"><span class="b">${o ? `Band ${o}` : "✓"}</span><span><b>Your teacher has marked this.</b><br>See your feedback ↓</span></a>`;
   }
 
+  // the planning boxes follow the essay type (a causes and solutions essay is not planned as for and against);
+  // the boxes keep their saved names, so nothing a student has written is lost
+  function essayKind(W) {
+    const q = `${W.q} ${W.qq}`.toLowerCase();
+    if (/\b(causes?|reasons?|problems?)\b/.test(q) && /\b(measures?|solutions?|solve|tackle|be done)\b/.test(q)) return { h: "Causes and solutions", a: "Causes", b: "Solutions", p1: "Body 1 · causes", p2: "Body 2 · solutions", pos: "My main answer" };
+    if (/\badvantages\b/.test(q) && /\bdisadvantages\b/.test(q)) return { h: "Advantages and disadvantages", a: "Advantages", b: "Disadvantages", p1: "Body 1 · the weaker side", p2: "Body 2 · the stronger side (your view)", pos: "My position" };
+    if (/discuss both views/.test(q)) return { h: "Both views", a: "Ideas for the first view", b: "Ideas for the second view", p1: "Body 1 · the first view", p2: "Body 2 · the second view", pos: "My opinion" };
+    if (/positive or (a )?negative/.test(q)) return { h: "Positive and negative points", a: "Positive points", b: "Negative points", p1: "Body 1", p2: "Body 2", pos: "My position" };
+    if ((String(W.qq).match(/\?/g) || []).length >= 2) return { h: "Ideas for each question", a: "Ideas for question 1", b: "Ideas for question 2", p1: "Body 1 · question 1", p2: "Body 2 · question 2", pos: "My answers" };
+    return { h: "Ideas for and against", a: "Ideas for", b: "Ideas against", p1: "Body 1", p2: "Body 2", pos: "My position" };
+  }
+
   function writingHtml(W) {
+    const K = essayKind(W);
     const f = (k, ph, rows) => `<textarea data-w="${k}" rows="${rows || 2}" placeholder="${ph || ""}">${esc(S.w[k] || "")}</textarea>`;
     const ideas = Array.from({ length: W.ideas }, (_, i) => i);
     const checks = ["3 nouns from Section 1", "3 chunks from Section 2", "2 verbs + their collocations", "1 concession (Admittedly, … / While …)", "2 adjectives / adverbs", "1 specific, well-developed example"];
@@ -579,13 +616,13 @@
       <p class="q">${W.q}<br><br>${W.qq}</p>
       <p class="small">Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.</p></div>
     <div class="ex"><div class="exh"><span class="code">1</span><h3>Analyse the question</h3></div>
-      <div class="plan two">${["Question type", "Topic", "Key claim", "My position"].map((l) => `<div><label>${l}</label>${f("an-" + l, "", 1)}</div>`).join("")}</div></div>
+      <div class="plan two">${[["Question type"], ["Topic"], ["Key claim"], ["My position", K.pos]].map(([l, shown]) => `<div><label>${shown || l}</label>${f("an-" + l, "", 1)}</div>`).join("")}</div></div>
     <div class="ex"><div class="exh"><span class="code">2</span><h3>Paraphrase the key words</h3></div>
       <div class="plan two">${W.keywords.map((k) => `<div><label>${k}</label>${f("pp-" + k, "", 1)}</div>`).join("")}</div></div>
-    <div class="ex"><div class="exh"><span class="code">3</span><h3>Ideas for and against</h3></div>
-      <div class="plan two"><div><label>Ideas for</label>${f("for", ideas.map((i) => "•").join("\n"), W.ideas + 1)}</div><div><label>Ideas against</label>${f("against", ideas.map((i) => "•").join("\n"), W.ideas + 1)}</div></div></div>
+    <div class="ex"><div class="exh"><span class="code">3</span><h3>${K.h}</h3></div>
+      <div class="plan two"><div><label>${K.a}</label>${f("for", ideas.map((i) => "•").join("\n"), W.ideas + 1)}</div><div><label>${K.b}</label>${f("against", ideas.map((i) => "•").join("\n"), W.ideas + 1)}</div></div></div>
     <div class="ex"><div class="exh"><span class="code">4</span><h3>Paragraph plan</h3></div>
-      <div class="plan">${["Introduction", "Body 1", "Body 2", "Conclusion"].map((l) => `<div><label>${l}</label>${f("pl-" + l, "", 2)}</div>`).join("")}</div></div>
+      <div class="plan">${[["Introduction"], ["Body 1", K.p1], ["Body 2", K.p2], ["Conclusion"]].map(([l, shown]) => `<div><label>${shown || l}</label>${f("pl-" + l, "", 2)}</div>`).join("")}</div></div>
     <div class="ex"><div class="exh"><span class="code">5</span><h3>Your essay</h3></div>
       ${f("essay", "Write your essay here…", 14).replace("<textarea", '<textarea class="big"')}
       <div class="wc">Words: <b data-wc="essay">${words(S.w.essay)}</b> · aim for 270–320</div>
@@ -1005,7 +1042,7 @@
         for (const p of scope) { m = markText(p, piece.replace(/[.,;:]+$/, ""), cls); if (m) break; }
         if (m) { m.dataset.q = k; break; }
       }
-      const li = $(`#ex-5 .it[data-item="${k}"] .slot`);
+      const li = $(`#ex-5 .it[data-item="${k}"] .slot`) || $(`#ex-5 [data-evrow="${k}"]`);
       if (li && $(`mark.ev[data-q="${k}"]`, left)) li.insertAdjacentHTML("beforeend", `<button type="button" class="evlink" data-ev="${k}">Show in passage ›</button>`);
     });
   }
