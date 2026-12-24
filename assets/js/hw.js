@@ -113,5 +113,70 @@
     return `<div class="bands">${crit(task).map((c) => `<span><small>${c.t}</small><b>${m[c.k]}</b></span>`).join("")}<span class="ov"><small>Overall</small><b>${Number(m.overall).toFixed(1)}</b></span></div>`;
   }
 
-  window.HW = { SECTIONS, short, req, fmtDue, status, unitData, fileType, FILE, markReqs, fmtSize, pretty, fileSummary, reqsOf, title, crit, overall, marksHtml };
+  /* ---------- uploaded writing tests ----------
+     An uploaded writing test (an HTML file with Part/Task 1 and 2 and a box to type in) is shown as the
+     site's own writing page, so the essays come to the teacher's Marking page. This reads the two tasks
+     out of the file as plain text, plus the Task 1 picture. Not a writing test: null. */
+  function writingSpec(html) {
+    let d;
+    try { d = new DOMParser().parseFromString(String(html || ""), "text/html"); } catch (e) { return null; }
+    if (!d || !d.querySelector("textarea")) return null;
+    // a listening or reading test has many answer boxes; a writing test has only the box to write in
+    if (d.querySelectorAll('input:not([type="hidden"]):not([type="button"]):not([type="submit"]), select').length > 3) return null;
+    const txt = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
+    const paras = (el) => {
+      if (!el) return [];
+      const c = el.cloneNode(true);
+      c.querySelectorAll("script, style, img, svg, textarea, button").forEach((x) => x.remove());
+      c.querySelectorAll("br").forEach((b) => b.replaceWith("\n"));
+      const ps = Array.from(c.querySelectorAll("p, li, h1, h2, h3, h4")).filter((p) => !p.querySelector("p, li"));
+      const out = (ps.length ? ps.map((p) => p.textContent) : [c.textContent]).join("\n").split(/\n+/).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+      return out;
+    };
+    const part = (n) => d.querySelector(`#part-${n}, #part${n}, #task-${n}, #task${n}, [data-part="${n}"], [data-task="${n}"]`);
+    const head = (n) => d.querySelector(`#part-header-${n}, #task-header-${n}`);
+    const tasks = {};
+    [1, 2].forEach((n) => {
+      const el = part(n); if (!el) return;
+      const pr = el.querySelector(".task-prompt, .prompt, .question") || el;
+      const img = el.querySelector("img"), src = img ? String(img.getAttribute("src") || "") : "";
+      const prompt = paras(pr);
+      if (!prompt.length) return;
+      // the lines around the question (Write about the following topic: / Give reasons for your answer ...)
+      const around = pr === el ? [] : paras(el).filter((x) => !prompt.includes(x));
+      const before = [], after = []; let seen = false;
+      const all = paras(el);
+      all.forEach((x) => { if (prompt.includes(x)) seen = true; else (seen ? after : before).push(x); });
+      const hd = paras(head(n)).filter((x) => !/^(part|task)\s*\d$/i.test(x));
+      tasks["task" + n] = {
+        time: hd.join(" "), before: around.length ? before : [], prompt, after: around.length ? after : [],
+        img: /^(https:\/\/|data:image\/)/i.test(src) ? src : "", alt: img ? String(img.getAttribute("alt") || "") : "",
+        min: n === 1 ? 150 : 250,
+      };
+    });
+    if (!tasks.task1 && !tasks.task2) return null;
+    if (!/\bwords?\b/i.test(JSON.stringify(tasks)) && !/writ/i.test(txt(d.querySelector("title")))) return null;
+    return { tasks, title: txt(d.querySelector("title")), store: { task1: "ielts-writing-part-1", task2: "ielts-writing-part-2" } };
+  }
+  /* which uploaded file of an extra homework is its writing test: files called Writing first */
+  const writingCache = {};
+  async function findWritingFile(a, sb) {
+    if (!a || a.kind !== "extra") return null;
+    if (writingCache[a.id] !== undefined) return writingCache[a.id];
+    const html = (a.files || []).map((f, i) => ({ f, i })).filter((x) => x.f.type === "html");
+    const order = html.filter((x) => /writ/i.test(x.f.name)).concat(html.filter((x) => !/writ/i.test(x.f.name) && !/listen|read/i.test(x.f.name) && (x.f.size || 0) < 200000));
+    let found = null;
+    for (const x of order) {
+      try {
+        const { data, error } = await sb.storage.from("homework").download(x.f.path);
+        if (error) continue;
+        const spec = writingSpec(await data.text());
+        if (spec) { found = { file: x.f, index: x.i, spec }; break; }
+      } catch (e) {}
+    }
+    writingCache[a.id] = found;
+    return found;
+  }
+
+  window.HW = { SECTIONS, short, req, fmtDue, status, unitData, fileType, FILE, markReqs, fmtSize, pretty, fileSummary, reqsOf, title, crit, overall, marksHtml, writingSpec, findWritingFile };
 })();

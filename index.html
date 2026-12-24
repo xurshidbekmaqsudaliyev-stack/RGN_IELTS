@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=40"></script>
+<script src="assets/js/theme.js?v=40.1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Home · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,9 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/img/icon-180.png">
-<link rel="stylesheet" href="assets/css/app.css?v=40">
-<link rel="stylesheet" href="assets/css/teacher2.css?v=40">
-<link rel="stylesheet" href="assets/css/student.css?v=40">
+<link rel="stylesheet" href="assets/css/app.css?v=40.1">
+<link rel="stylesheet" href="assets/css/teacher2.css?v=40.1">
+<link rel="stylesheet" href="assets/css/student.css?v=40.1">
 </head>
 <body class="t2b s2">
 <div class="t2">
@@ -24,13 +24,13 @@
   </div>
 </div>
 <nav class="t2-tabbar" id="tabbar" aria-label="Main menu"></nav>
-<script src="assets/js/config.js?v=40"></script>
+<script src="assets/js/config.js?v=40.1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=40"></script>
-<script src="assets/js/fresh.js?v=40"></script>
-<script src="assets/js/hw.js?v=40"></script>
-<script src="assets/js/shell.js?v=40"></script>
-<script src="assets/js/student.js?v=40"></script>
+<script src="assets/js/auth.js?v=40.1"></script>
+<script src="assets/js/fresh.js?v=40.1"></script>
+<script src="assets/js/hw.js?v=40.1"></script>
+<script src="assets/js/shell.js?v=40.1"></script>
+<script src="assets/js/student.js?v=40.1"></script>
 <script>
 (async function () {
   const view = document.getElementById("view");
@@ -160,7 +160,7 @@
   async function drawFrom() {
     const since = new Date(Date.now() - 30 * 864e5).toISOString();
     const [wr, an, sn, rp] = await Promise.all([
-      RGN.sb.from("writing").select("id, assignment_id, unit, task, marked_at, marks").eq("student_id", who.user.id).gte("marked_at", since).order("marked_at", { ascending: false }).limit(6),
+      RGN.sb.from("writing").select("id, assignment_id, unit, task, marked_at, marks, assignments(title)").eq("student_id", who.user.id).gte("marked_at", since).order("marked_at", { ascending: false }).limit(6),
       RGN.sb.from("announcements").select("id, body, important, show_until, created_at").order("created_at", { ascending: false }),
       RGN.sb.from("announcement_seen").select("announcement_id, acked"),
       RGN.sb.from("reports").select("id, unit, section, ex, status, reply, resolved_at").eq("student_id", who.user.id).eq("status", "fixed").gte("resolved_at", since).order("resolved_at", { ascending: false }).limit(3),
@@ -170,7 +170,10 @@
     (wr.data || []).filter((r) => r.marked_at).forEach((r) => {
       let seen = false; try { seen = localStorage.getItem("rgn:fb:" + r.id) === r.marked_at; } catch (e) {}
       const o = r.marks && r.marks.overall != null ? Number(r.marks.overall).toFixed(1) : "✓";
-      items.push({ at: r.marked_at, html: `<a class="s2-fi" href="unit.html?u=${r.unit}&hw=${r.assignment_id}#s=${r.task === "task1" ? "task1" : "writing"}"><span class="b">${o}</span><span class="tx"><b>Unit ${r.unit} · Writing ${r.task === "task1" ? "Task 1" : "Task 2"} is marked</b><span>${o === "✓" ? "" : "Band " + o + " · "}tap to read the marks and comment</span></span>${seen ? "" : `<span class="s2-new">New</span>`}</a>` });
+      const ex = !r.unit;   // unit 0: writing from uploaded (extra) homework
+      const href = ex ? `extra.html?hw=${r.assignment_id}&w=${r.task}` : `unit.html?u=${r.unit}&hw=${r.assignment_id}#s=${r.task === "task1" ? "task1" : "writing"}`;
+      const what = ex ? esc((r.assignments && r.assignments.title) || "Homework") : `Unit ${r.unit}`;
+      items.push({ at: r.marked_at, html: `<a class="s2-fi" href="${href}"><span class="b">${o}</span><span class="tx"><b>${what} · Writing ${r.task === "task1" ? "Task 1" : "Task 2"} is marked</b><span>${o === "✓" ? "" : "Band " + o + " · "}tap to read the marks and comment</span></span>${seen ? "" : `<span class="s2-new">New</span>`}</a>` });
     });
     const acked = new Set((sn.data || []).filter((x) => x.acked).map((x) => x.announcement_id)), seenA = new Set((sn.data || []).map((x) => x.announcement_id));
     const anns = an.error || sn.error ? [] : (an.data || []).filter((a) => !(a.important && acked.has(a.id)));

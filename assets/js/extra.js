@@ -5,7 +5,8 @@
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const app = $("#app");
   const P = new URLSearchParams(location.search);
-  const HWID = P.get("hw"), FI = P.has("f") ? parseInt(P.get("f"), 10) : null;
+  const HWID = P.get("hw"), WT = P.get("w");
+  let FI = P.has("f") ? parseInt(P.get("f"), 10) : null;
   const BUCKET = "homework";
   let who, A, attempts = [];
 
@@ -194,11 +195,116 @@ window.addEventListener("load",function(){size();setTimeout(size,600);var m=find
       const { data, error } = await RGN.sb.storage.from(BUCKET).download(f.path);
       if (error) throw error;
       const html = await data.text();
+      const spec = HW.writingSpec(html);
+      if (spec) { await drawWriting(f, spec); return; }
       const au = $("#vaud"); if (au && audioFor(f, html)) au.hidden = false;
       frame.srcdoc = inject(html, testSaved(f));
     } catch (err) {
       frame.srcdoc = `<p style="font:16px sans-serif;padding:30px">Could not open this test. ${esc(RGN.friendly(err))}</p>`;
     }
+  }
+
+  /* ---------- an uploaded writing test, shown as the site's own writing page ----------
+     The student writes Task 1 and Task 2 here; each is sent to the teacher's Marking page (the writing
+     table, unit 0 = extra homework) and the band and comment come back here. Drafts stay on this device
+     until sent. A draft typed earlier inside the uploaded file itself is brought over. When every task
+     is sent, the file counts as done. */
+  const wKey = (t) => `rgn:xw:${who.user.id}:${A.id}:${t}`;
+  const wcount = (t) => { const s = String(t || "").trim(); return s ? s.split(/\s+/).length : 0; };
+  async function drawWriting(f, spec) {
+    const tasks = ["task1", "task2"].filter((t) => spec.tasks[t]);
+    let rows = {};
+    if (isStudent()) {
+      const { data } = await RGN.sb.from("writing").select("*").eq("assignment_id", A.id).eq("student_id", who.user.id);
+      (data || []).forEach((r) => (rows[r.task] = r));
+    }
+    const old = testSaved(f);
+    const draft = (t) => {
+      if (rows[t] && rows[t].submitted_at) return rows[t].body;
+      let d = ""; try { d = localStorage.getItem(wKey(t)) || ""; } catch (e) {}
+      return d || (rows[t] && rows[t].body) || old[spec.store[t]] || "";
+    };
+    const box = $("#fbox"); box.className = "wbox"; box.id = "wbox";
+    ["#vdone", "#vnote", "#vfull"].forEach((q) => { const el = $(q); if (el) el.remove(); });
+    const vst = $("#vst");
+    const P = (xs) => xs.map((x) => `<p>${esc(x)}</p>`).join("");
+    let cur = (location.hash.match(/task[12]/) || [])[0];
+    if (!tasks.includes(cur)) cur = tasks.find((t) => !(rows[t] && rows[t].submitted_at)) || tasks[0];
+    const sent = (t) => !!(rows[t] && rows[t].submitted_at);
+    const status = () => {
+      const n = tasks.filter(sent).length;
+      vst.className = "vst" + (n === tasks.length ? " ok" : "");
+      vst.textContent = !isStudent() ? "" : n === tasks.length ? "Sent to your teacher ✓" : locked() ? "Deadline passed" : n ? `${n} of ${tasks.length} sent` : "";
+    };
+    const subBox = (t) => {
+      const r = rows[t];
+      if (!isStudent()) return `<p class="msg">Teacher preview. Students write here, press <b>Submit to teacher</b>, and the answer comes to your <a href="teacher2.html#marking">Marking</a> page.</p>`;
+      if (r && r.submitted_at) {
+        const late = new Date(r.submitted_at) > new Date(A.due_at);
+        if (r.marked_at) { try { localStorage.setItem("rgn:fb:" + r.id, r.marked_at); } catch (e) {} }
+        const fb = r.marked_at ? `<div class="model" id="fb-${t}"><h4>Teacher feedback</h4>${HW.marksHtml(t, r.marks || {})}${r.comment ? `<p style="font-family:var(--sans);font-size:15px;white-space:pre-wrap">${esc(r.comment)}</p>` : ""}</div>` : "";
+        return `<div class="tip">✓ <b>Submitted to your teacher</b> on ${HW.fmtDue(r.submitted_at)}${late ? " · <b>late</b>" : ""}. ${r.marked_at ? "" : "Your teacher will mark it soon."}</div>${fb}`;
+      }
+      if (locked()) return `<div class="tip">The deadline has passed, so this can no longer be sent.</div>`;
+      return `<div class="actions"><button class="btn" data-wsub="${t}">Submit to teacher</button><span class="msg">Homework · due ${HW.fmtDue(A.due_at)}</span></div>`;
+    };
+    const draw = () => {
+      const T = spec.tasks[cur], r = rows[cur], ro = !isStudent() || sent(cur) || locked();
+      const body = draft(cur), n = wcount(body);
+      box.innerHTML = `<div class="wwrap">
+        ${tasks.length > 1 ? `<nav class="wtabs" aria-label="Writing tasks">${tasks.map((t) => `<button type="button" data-wtab="${t}" class="${t === cur ? "on" : ""}" aria-pressed="${t === cur}">${t === "task1" ? "Task 1" : "Task 2"}<small>${sent(t) ? (rows[t].marked_at ? "Marked · Band " + Number((rows[t].marks || {}).overall).toFixed(1) : "Sent ✓") : wcount(draft(t)) + " words"}</small></button>`).join("")}</nav>` : ""}
+        <div class="wgrid">
+          <section class="task" aria-label="The question"><div class="lab">WRITING ${cur === "task1" ? "TASK 1" : "TASK 2"}</div>
+            ${T.time ? `<p class="small">${esc(T.time)}</p>` : ""}${P(T.before).replace(/<p>/g, '<p class="small">')}
+            <div class="q">${P(T.prompt)}</div>
+            ${T.img ? `<img class="wimg" src="${esc(T.img)}" alt="${esc(T.alt || "The chart for Task 1")}" loading="lazy" referrerpolicy="no-referrer">` : ""}
+            ${P(T.after).replace(/<p>/g, '<p class="small">')}</section>
+          <section class="wans" aria-label="Your answer">
+            <textarea class="big" id="wtext" rows="16" placeholder="${ro ? "" : "Write your answer here…"}"${ro ? " readonly" : ""}>${esc(body)}</textarea>
+            <div class="wc">Words: <b id="wwc">${n}</b> · at least ${T.min}${!ro ? ` · <span id="wsaved"></span>` : ""}</div>
+            <div id="wsub">${subBox(cur)}</div>
+          </section>
+        </div></div>`;
+      status();
+    };
+    draw();
+    let tm;
+    box.addEventListener("input", (e) => {
+      if (e.target.id !== "wtext") return;
+      const v = e.target.value;
+      $("#wwc").textContent = wcount(v);
+      try { localStorage.setItem(wKey(cur), v); } catch (err) {}
+      const sv = $("#wsaved"); clearTimeout(tm); if (sv) { sv.textContent = ""; tm = setTimeout(() => { sv.textContent = "saved on this device"; }, 600); }
+      const tab = $(`[data-wtab="${cur}"] small`); if (tab) tab.textContent = wcount(v) + " words";
+    });
+    box.addEventListener("click", async (e) => {
+      const tb = e.target.closest("[data-wtab]");
+      if (tb) { cur = tb.dataset.wtab; history.replaceState(null, "", "#" + cur); draw(); window.scrollTo(0, 0); box.scrollTop = 0; return; }
+      const b = e.target.closest("[data-wsub]");
+      if (!b) return;
+      const t = b.dataset.wsub, body = $("#wtext").value, n = wcount(body), msg = b.nextElementSibling;
+      if (n < 50) { msg.className = "msg err"; msg.textContent = `Your answer has only ${n} words. Write more before submitting.`; return; }
+      if (!confirm(`Submit your ${t === "task1" ? "Task 1 answer" : "Task 2 essay"} (${n} words)? You cannot change it after submitting.`)) return;
+      b.disabled = true; msg.className = "msg"; msg.textContent = "Submitting…";
+      try {
+        let row = rows[t];
+        if (!row) {
+          const ins = await RGN.sb.from("writing").insert({ student_id: who.user.id, assignment_id: A.id, unit: 0, task: t, body, words: n }).select().single();
+          if (ins.error) throw ins.error;
+          row = ins.data;
+        }
+        const now = new Date().toISOString();
+        const up = await RGN.sb.from("writing").update({ body, words: n, submitted_at: now, updated_at: now }).eq("id", row.id).select().single();
+        if (up.error) throw up.error;
+        rows[t] = up.data;
+        try { localStorage.removeItem(wKey(t)); } catch (err) {}
+        if (tasks.every(sent) && !isDone(f.key)) await record(f.key, 0, 0);
+        toast(`${t === "task1" ? "Task 1" : "Task 2"} sent to your teacher ✓`);
+        const next = tasks.find((x) => !sent(x));
+        draw();
+        if (next) { const nb = $(`[data-wtab="${next}"]`); if (nb) nb.classList.add("nudge"); }
+      } catch (err) { b.disabled = false; msg.className = "msg err"; msg.textContent = "Could not submit. " + RGN.friendly(err); }
+    });
   }
 
   /* ---------- teacher: edit details, add or remove files, delete ---------- */
@@ -337,6 +443,10 @@ window.addEventListener("load",function(){size();setTimeout(size,600);var m=find
     }
     A = data;
     await loadAttempts();
+    if (WT && (FI == null || isNaN(FI))) {   // a link to marked writing: open the homework's writing test
+      const wf = await HW.findWritingFile(A, RGN.sb);
+      if (wf) { FI = wf.index; history.replaceState(null, "", `extra.html?hw=${A.id}&f=${FI}#${/^task[12]$/.test(WT) ? WT : ""}`); }
+    }
     if (FI != null && !isNaN(FI)) await renderViewer(FI); else await renderList();
     // the list: new files, deadline changes and done marks show when the student comes back;
     // the download links are made again after 3 hours, before they run out (4 hours)

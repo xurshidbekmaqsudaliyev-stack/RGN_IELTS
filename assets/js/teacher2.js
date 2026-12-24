@@ -684,7 +684,15 @@
   }
   const bankChips = () => bank().map((t, i) => `<span><button data-cbadd="${i}">${esc(t)}</button><button class="x" data-cbdel="${i}" aria-label="Remove from the bank">×</button></span>`).join("");
   async function fillPrompt(w) {
-    const a = D.A.find((x) => x.id === w.assignment_id); if (!a || a.kind !== "unit") return;
+    const a = D.A.find((x) => x.id === w.assignment_id); if (!a) return;
+    if (a.kind === "extra") {   // an uploaded writing test: the question comes from the file
+      const k = a.id + "|" + w.task;
+      if (prompts[k] == null) { const wf = await HW.findWritingFile(a, sb), T = wf && wf.spec.tasks[w.task]; prompts[k] = T ? { text: T.prompt.join(" "), img: T.img } : ""; }
+      const el = $("#mprompt"), P = prompts[k];
+      if (el && P && markFor === w.id) { el.innerHTML = `<b>Task:</b> ${esc(P.text)}${P.img ? `<br><img src="${esc(P.img)}" alt="The Task 1 chart" referrerpolicy="no-referrer" style="display:block;max-width:100%;max-height:320px;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:#fff">` : ""}`; el.hidden = false; }
+      return;
+    }
+    if (a.kind !== "unit") return;
     const k = a.unit + "|" + w.task;
     if (prompts[k] == null) { const u = await HW.unitData(a.unit), sec = (u.sections || []).find((x) => x.id === (w.task === "task1" ? "task1" : "writing")); prompts[k] = sec ? (w.task === "task1" ? sec.task1 && sec.task1.prompt : sec.writing && sec.writing.q) || "" : ""; }
     const el = $("#mprompt"); if (el && prompts[k]) { el.innerHTML = `<b>Task:</b> ${esc(prompts[k])}`; el.hidden = false; }

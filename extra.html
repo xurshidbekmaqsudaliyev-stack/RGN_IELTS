@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFFFFF">
-<script src="assets/js/theme.js?v=40"></script>
+<script src="assets/js/theme.js?v=40.1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Extra homework · RGN_IELTS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/img/icon-180.png">
-<link rel="stylesheet" href="assets/css/app.css?v=40">
+<link rel="stylesheet" href="assets/css/app.css?v=40.1">
 <style>
   body.viewer{height:100vh;display:flex;flex-direction:column;overflow:hidden}
   .vbar{display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--card);flex:none;flex-wrap:wrap;min-height:52px}
@@ -51,17 +51,36 @@
   .drop.over{border-color:var(--acc);background:var(--acc-soft)}
   .drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
   .prow{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}.prow .small-btn{margin-left:auto}
+  /* uploaded writing test, shown as the site's writing page */
+  .wbox{flex:1;min-height:0;overflow-y:auto;background:var(--bg)}
+  .wwrap{max-width:1240px;margin:0 auto;padding:10px 16px 40px}
+  .wtabs{display:flex;gap:8px;margin:8px 0 0}
+  .wtabs button{flex:1;max-width:260px;border:1px solid var(--line2);background:var(--card);border-radius:12px;padding:8px 12px;font:inherit;font-weight:800;font-size:15px;text-align:left;color:var(--ink);cursor:pointer}
+  .wtabs button small{display:block;font-weight:600;font-size:12.5px;color:var(--muted)}
+  .wtabs button.on{border-color:var(--acc);box-shadow:inset 0 -3px 0 var(--acc)}
+  .wtabs button.nudge{animation:wn 1.2s ease 2}
+  @keyframes wn{50%{background:var(--acc-soft)}}
+  .wgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+  .wgrid .task{position:sticky;top:0}
+  .wgrid .task .q p{margin:0 0 8px}
+  .wgrid .task p.small{margin:6px 0}
+  .wimg{display:block;max-width:100%;height:auto;margin:10px auto 4px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .wans{margin-top:16px}
+  .wans textarea.big{width:100%;min-height:52vh;font-family:var(--serif);font-size:16.5px;line-height:1.7;padding:14px;border:1px solid var(--line2);border-radius:12px;background:var(--card);color:var(--ink);resize:vertical}
+  .wans textarea[readonly]{background:var(--panel)}
+  .wans .actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+  @media (max-width:820px){.wgrid{grid-template-columns:1fr;gap:0}.wgrid .task{position:static}.wans textarea.big{min-height:46vh}.wwrap{padding:8px 10px 30px}}
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--on-ink);padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 </style>
 </head>
 <body>
 <div id="app"><div class="loading">Loading…</div></div>
-<script src="assets/js/config.js?v=40"></script>
+<script src="assets/js/config.js?v=40.1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="assets/js/auth.js?v=40"></script>
-<script src="assets/js/fresh.js?v=40"></script>
-<script src="assets/js/hw.js?v=40"></script>
-<script src="assets/js/extra.js?v=40"></script>
-<script src="assets/js/menu.js?v=40"></script>
+<script src="assets/js/auth.js?v=40.1"></script>
+<script src="assets/js/fresh.js?v=40.1"></script>
+<script src="assets/js/hw.js?v=40.1"></script>
+<script src="assets/js/extra.js?v=40.1"></script>
+<script src="assets/js/menu.js?v=40.1"></script>
 </body>
 </html>

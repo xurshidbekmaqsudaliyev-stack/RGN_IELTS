@@ -40,7 +40,7 @@
       return {
         a, st, pct, parts, marked, u,
         title: a.kind === "extra" ? a.title : `Unit ${a.unit} · ${u.topic}`,
-        href: a.kind === "extra" ? `extra.html?hw=${a.id}` : `unit.html?u=${a.unit}&hw=${a.id}${marked.length ? "#s=" + (marked[0].task === "task1" ? "task1" : "writing") : ""}`,
+        href: a.kind === "extra" ? `extra.html?hw=${a.id}${marked.length ? "&w=" + marked[0].task : ""}` : `unit.html?u=${a.unit}&hw=${a.id}${marked.length ? "#s=" + (marked[0].task === "task1" ? "task1" : "writing") : ""}`,
         badge: a.kind === "extra" ? (fs.some((f) => f.type === "html") ? (a.files.some((f) => f.type === "audio") ? "🎧" : "🖥️") : "📎") : PAD(a.unit),
         color: a.kind === "extra" ? "#2E6F73" : RGNTheme.fill(u.acc),
         over: Date.now() > new Date(a.due_at).getTime(),
